@@ -1,0 +1,7 @@
+# Firmware images — never commit (proprietary, 100MB+)
+*.bin
+*.zip
+# Local analysis state
+*.raw
+__pycache__/
+.DS_Store
