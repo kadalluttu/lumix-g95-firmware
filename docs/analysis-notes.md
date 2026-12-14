@@ -161,6 +161,66 @@ All ops read-only (0x35/0x5c). Key findings:
   post** (Luminar/LightCraft/DaVinci) — equivalent to the NX300M nxlut
   workflow, minus in-camera real-time LUT/view-assist (absent on this body).
 
+### Sensor-readout investigation — VERDICT (2026-12-14; "can 4K60 be unlocked?")
+- G9/G95/GX9 share the SAME sensor part: 20.3MP Four Thirds Live MOS,
+  Panasonic-manufactured, no OLPF (IR explicit: "the same 20.3-megapixel sensor
+  as is found in the G9"; dpreview: "same (or very similar)").
+- G95 4K30 mode = **1:1 central-window capture of a ~4100x2300 px region**
+  (dpreview/R. Butler measurement) => 1.25x crop, no downsampling, deliberately
+  LOW processing demand (good rolling shutter, no overheating).
+- G9 4K = **full-width oversampled** readout up to 4K60/50p (highest processing
+  demand; G9 caps 4K60/50p at 10 min, 30p at 29:59). G9 fw2.0 also added
+  4K30/25/24 4:2:2 10-bit MOV + VFR — features the G95 never got (8-bit only).
+- => The G95-vs-4K60 wall is **readout-mode + pipeline configuration, not
+  sensor silicon**: the same sensor does full-width 4K60 in the G9. G95's
+  imaging pipeline is a tier below the G9's (no 6K Photo; 4K Photo at G85
+  level). A RAM menu-flag unlock CANNOT change sensor readout config or encoder
+  throughput: `mp4ed/mov_60p_150mbps_4k` are shared-dictionary entries from the
+  GH5/G9 codebase; with no full-width-4K60 readout config on this body, flipping
+  the flag fails to start recording or produces corrupt output at best.
+  **4K60 = Class B (processing/config-walled). Uncropped full-width 4K30 is the
+  same class (1:1-window -> downsample-pipeline switch = config change).**
+- Firmware forensics: sensor-mode tables are NOT in the readable rootfs.
+  rootfs1/2 = BusyBox Linux 3.18.18 helper (dhcpcd, mt6630 MediaTek WiFi fw,
+  SDIO/touchscreen/deflate .ko only — no camera/sensor drivers). Resolution-like
+  literals in rootfs2 ("4096x2160/", "59.9%", "BIT420", "4_3840x%", "3744") are
+  format-string fragments inside compressed regions, not structured tables
+  (u32 WxH scan of the hot region: zero hits). Capture config lives in
+  imaging-side binary data (program/postboot/APU sections) — no strings there;
+  deep-disassembly payoff uncertain. System-level answer established above.
+
+### Deliverable video modes — final tier list (2026-12-14)
+- **Tier 0 — already owned (zero mods):** V-Log L (owner-confirmed in NORMAL
+  mode 2026-12-14 ✓ — unlock chapter closed); all official MP4/AVCHD qualities
+  (4K 30/25/24p@100, FHD 60/50/30/25p, HD 30/25p); HSV slow-motion (sensor
+  120/100/90/75/60/50fps -> 120fps-class encode @20Mbps with stretched timing =
+  4x slow-mo); 4K Photo + pre-burst; C1-C3 rec modes; unlimited rec time;
+  HDMI 4:2:2 8-bit out.
+- **Tier 1 — plausible RAM-unlock candidates (ALL still gated on 0x9c write
+  proof + live-struct discovery; none promised), ranked by mechanical
+  plausibility:**
+  1. Real-time FHD 120p — `mp4_120p_40/80mbps` dictionary entries; the encoder
+     already runs 120fps FHD (HSV proves the path); missing piece = normal-speed
+     timestamped mode def + menu/capability wiring. Confidence: medium.
+  2. HLG — `ph_sty_hlg` menu item + HLG rec names; gamma = pipeline curve
+     swap. Stills: medium; video: low-medium.
+  3. V-Gamut — wide-gamut metadata+gamma pairing. Confidence: medium
+     (metadata-heavy).
+  4. 4K Crop / Live-Crop-style item — `4kcrop_off/20/40` menu items exist;
+     digital crop = cheap pipeline op. Owner menu-check first (may already be
+     exposed). Confidence: medium.
+  5. Anamorphic de-lock on shipped 4K (a4k strings; render-side feature).
+     Confidence: low.
+  6. LPCM audio (codec/muxer switch; body has mic+headphone). Confidence: low
+     (LPCM-in-MP4 unusual).
+  7. Hidden recmode items (creative_ctrl / scene_guide / panorama — enable="%s"
+     gating; possibly model-hidden rather than hardware-hidden). Owner menu
+     check reveals. Confidence: varies.
+- **Tier 2 — hardware/config-walled (NOT deliverable):** 4K60 & 4K120 (readout
+  config + pipeline + encoder); internal 10-bit 4:2:2/4:4:4 (8-bit pipeline);
+  C4K48/60; 6K anamorphic (a6k); 150/200Mbps (encoder headroom); HEVC rec
+  (mp4ed/mp4hevc — no 6K Photo => no HEVC encode path on this body).
+
 ### High-frame-rate mode census (2026-12-14, post-edit: 120p/100p question)
 - postboot5 format dictionary contains **FHD 120p modes**: `mp4_120p_20mbps`
   (0x85280), `mp4_120p_40mbps` (0x852dc), `mp4_120p_80mbps` (0x8537e), plus
