@@ -1,0 +1,298 @@
+[
+  {
+    "name": "loader1",
+    "flags": 3,
+    "size": 4096,
+    "sha256": "6240a8c8f8ecc3bb8ac60c652d0c60aee130e9c572f91320749e0d8b4ee2dc78",
+    "verified": true,
+    "destination": 0
+  },
+  {
+    "name": "loader2",
+    "flags": 3,
+    "size": 32768,
+    "sha256": "15e8a3409a6c020e092683f44274bbcbb9b49f7d85bba5ed901364fe23e170ef",
+    "verified": true,
+    "destination": 4096
+  },
+  {
+    "name": "loader3",
+    "flags": 3,
+    "size": 40960,
+    "sha256": "ba026c548c9dca381c7012431e6ad87065a9d35f0088d139958959bbe45e5b3c",
+    "verified": true,
+    "destination": 36864
+  },
+  {
+    "name": "program",
+    "flags": 3,
+    "size": 9895936,
+    "sha256": "3f49b8826e968b58c24a682f202497093bd42a5138cba4d97e3197d91b5b7597",
+    "verified": true,
+    "destination": 524288
+  },
+  {
+    "name": "postboot1",
+    "flags": 3,
+    "size": 4456448,
+    "sha256": "2039ff17d61f8a8082a98d59290f2358754739f110c842aea3302d20f5c82651",
+    "verified": true,
+    "destination": 12845056
+  },
+  {
+    "name": "postboot2",
+    "flags": 3,
+    "size": 7602176,
+    "sha256": "f179ac0ae4426e7fd5c953b38d2c99122d0e27141f03cf5c32141ec1d657382b",
+    "verified": true,
+    "destination": 17301504
+  },
+  {
+    "name": "postboot3",
+    "flags": 3,
+    "size": 131072,
+    "sha256": "16098771484d4724dd489583aa19c08c9d624596f4369781d983ba15aef8de37",
+    "verified": true,
+    "destination": 24903680
+  },
+  {
+    "name": "postboot4",
+    "flags": 3,
+    "size": 131072,
+    "sha256": "264611c5428258bd3ac46cd602ac1a024b179328a08150c7370120101c270a0b",
+    "verified": true,
+    "destination": 25034752
+  },
+  {
+    "name": "postboot5",
+    "flags": 3,
+    "size": 1835008,
+    "sha256": "2b5c67887d4c7e48fd6b3642919fa53167fbbd2f727da4c9d3b4b9e914e5b1be",
+    "verified": true,
+    "destination": 25165824
+  },
+  {
+    "name": "dram_sleep",
+    "flags": 3,
+    "size": 6144,
+    "sha256": "e399610d27288d2eefc8099ec9c423b025ab54beb7c2e596a484cc86fd1628a6",
+    "verified": true,
+    "destination": 27000832
+  },
+  {
+    "name": "eep_ow_a",
+    "flags": 3,
+    "size": 131072,
+    "sha256": "5180943a1f09ac56e4c077c579381f47a969c2c5d84bb202aa352e0eecd4dbc1",
+    "verified": true,
+    "destination": 27131904
+  },
+  {
+    "name": "eep_ow_b",
+    "flags": 3,
+    "size": 131072,
+    "sha256": "5180943a1f09ac56e4c077c579381f47a969c2c5d84bb202aa352e0eecd4dbc1",
+    "verified": true,
+    "destination": 27262976
+  },
+  {
+    "name": "eep_adj",
+    "flags": 3,
+    "size": 131072,
+    "sha256": "a53d8899e1687adb8f879d8cc45719f1c3529b8e57e203ab40d50cdbbb54b7cc",
+    "verified": true,
+    "destination": 27394048
+  },
+  {
+    "name": "eep_fix",
+    "flags": 3,
+    "size": 131072,
+    "sha256": "b1111325af9d237b254d6bb1623d662740bb5cc33cf3a213b68f726ef93e94f6",
+    "verified": true,
+    "destination": 27525120
+  },
+  {
+    "name": "eep_act_a",
+    "flags": 3,
+    "size": 2048,
+    "sha256": "59aa79d1fdaa9ed58e3eb53b3bad24ca7301ad21fd2f967af4ec8a7c518ecf4a",
+    "verified": true,
+    "destination": 27656192
+  },
+  {
+    "name": "eep_act_b",
+    "flags": 3,
+    "size": 2048,
+    "sha256": "59aa79d1fdaa9ed58e3eb53b3bad24ca7301ad21fd2f967af4ec8a7c518ecf4a",
+    "verified": true,
+    "destination": 27787264
+  },
+  {
+    "name": "history",
+    "flags": 2,
+    "size": 262144,
+    "sha256": "8a39d2abd3999ab73c34db2476849cddf303ce389b35826850f9a700589b4a90",
+    "verified": true,
+    "destination": 27918336
+  },
+  {
+    "name": "music",
+    "flags": 3,
+    "size": 3538944,
+    "sha256": "5dcc34ae10f9d7be2150752d7fbf4e7bae58d585ea3b3eeff93e985cf557c723",
+    "verified": true,
+    "destination": 28180480
+  },
+  {
+    "name": "osdover",
+    "flags": 3,
+    "size": 9306112,
+    "sha256": "d0dcec7e4335ff6d37d35f9ea6e1ebdd5ceff1e564e7d31772281cbec0ec852a",
+    "verified": true,
+    "destination": 31719424
+  },
+  {
+    "name": "osddata",
+    "flags": 3,
+    "size": 9699328,
+    "sha256": "b49915b4c3ae011501c62030d134a2eb901bd877983a946e30c519cc98188da3",
+    "verified": true,
+    "destination": 41025536
+  },
+  {
+    "name": "fileinfo",
+    "flags": 2,
+    "size": 917504,
+    "sha256": "03cdeacb6a286652f8b3a2e4a6d6a3f81d4952762eb12b1659338722c7ab4a5b",
+    "verified": true,
+    "destination": 50724864
+  },
+  {
+    "name": "ninsho_db",
+    "flags": 2,
+    "size": 655360,
+    "sha256": "ff6335069b6e140eb47149d847aea80bf7e2b06bd80ae9708aa382efb3ae21ee",
+    "verified": true,
+    "destination": 51642368
+  },
+  {
+    "name": "koutei_kao",
+    "flags": 3,
+    "size": 114688,
+    "sha256": "0fb19aef2e26fbb568abce93c300cb41b2754c6e309726c880fd11c2a1f7776d",
+    "verified": true,
+    "destination": 52297728
+  },
+  {
+    "name": "avchd_info",
+    "flags": 2,
+    "size": 16384,
+    "sha256": "4fe7b59af6de3b665b67788cc2f99892ab827efae3a467342b3bb4e3bc8e5bfe",
+    "verified": true,
+    "destination": 52428800
+  },
+  {
+    "name": "eep_net_a",
+    "flags": 2,
+    "size": 131072,
+    "sha256": "b5a41c3758763bbec72769fab4a2533bf2db0b6312d93d25a695f9e4b9e02260",
+    "verified": true,
+    "destination": 52559872
+  },
+  {
+    "name": "eep_net_b",
+    "flags": 2,
+    "size": 131072,
+    "sha256": "b5a41c3758763bbec72769fab4a2533bf2db0b6312d93d25a695f9e4b9e02260",
+    "verified": true,
+    "destination": 52690944
+  },
+  {
+    "name": "wifi_info",
+    "flags": 2,
+    "size": 131072,
+    "sha256": "fa43239bcee7b97ca62f007cc68487560a39e19f74f3dde7486db3f98df8e471",
+    "verified": true,
+    "destination": 52822016
+  },
+  {
+    "name": "nfc_info",
+    "flags": 2,
+    "size": 131072,
+    "sha256": "fa43239bcee7b97ca62f007cc68487560a39e19f74f3dde7486db3f98df8e471",
+    "verified": true,
+    "destination": 52953088
+  },
+  {
+    "name": "zboot",
+    "flags": 3,
+    "size": 2048,
+    "sha256": "8752e78f68770c543e73dfb599fe23e5e658e725a825004530ba9b4cabfa0100",
+    "verified": true,
+    "destination": 53084160
+  },
+  {
+    "name": "dtb",
+    "flags": 3,
+    "size": 4096,
+    "sha256": "9cc651b3d82220a0f13c425bd9e0116e24d11cb935267ad5152bce10ec4e812d",
+    "verified": true,
+    "destination": 53086208
+  },
+  {
+    "name": "zimage",
+    "flags": 3,
+    "size": 2621440,
+    "sha256": "6a6fb137230a0933217ea7f17d635afdb06e1e33df81addd8510d8f8a516bcd0",
+    "verified": true,
+    "destination": 53215232
+  },
+  {
+    "name": "rootfs1",
+    "flags": 3,
+    "size": 4194304,
+    "sha256": "fadba202ecd7fce2488a5456233cbbde8d5144d24abaf79f0ef4c99120f0c63a",
+    "verified": true,
+    "destination": 55836672
+  },
+  {
+    "name": "rootfs2",
+    "flags": 3,
+    "size": 12582912,
+    "sha256": "215c498850d898b07ebe49c61755828f7289a248b35047f2e27ef59ad1b50cb4",
+    "verified": true,
+    "destination": 60030976
+  },
+  {
+    "name": "apu_boot",
+    "flags": 3,
+    "size": 262144,
+    "sha256": "e8c2e23f902da3e51abcf4d28c3e1955bede97b2cd5fdb76269738c53df99101",
+    "verified": true,
+    "destination": 72613888
+  },
+  {
+    "name": "apu_inst",
+    "flags": 3,
+    "size": 11264,
+    "sha256": "dccf86e50ea2ba83964ad06b452968e52336ecbdf2734dd28c937fc607afadf2",
+    "verified": true,
+    "destination": 72876032
+  },
+  {
+    "name": "usbcharge",
+    "flags": 3,
+    "size": 131072,
+    "sha256": "4b368813467b1f8e92fd590c34866e0c2df33709bf0d3f249b1eca6b4928b3ac",
+    "verified": true,
+    "destination": 73007104
+  },
+  {
+    "name": "focus_selec",
+    "flags": 3,
+    "size": 33554432,
+    "sha256": "063eb3d3d2417312fcde2031853dda6abe45c9a459c2973580fb87f4760738c4",
+    "verified": true,
+    "destination": 73138176
+  }
+]

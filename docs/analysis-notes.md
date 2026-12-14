@@ -8,22 +8,27 @@
 - First Ghidra pass imported program.bin at 0x93E80000 (wrong); re-run at link bases succeeded
   (project ghidra2/g95link, outputs in ghidra-out2/).
 
-## V-Log L menu gate (postboot5)
+## V-Log L menu gate (postboot5) — FULLY MAPPED 2026-12-14
 - Menu XML builder: **FUN_053dd76c** (0x053DD76C), emits `<photosettings>` items.
-- V-Log L line format string: `<item id="menu_item_id_ph_sty_vlog_l" enable="%s" option="%s" />\r\n`
-  at **0x0542B6B4**, referenced from format-pointer table at **0x053DF1DC** (table entries are
-  PC/literal-derived; vlog_l entry = 0x053DF1E0).
-- Emission pattern in decompile:
-  `func_0x048b3fc8(buf, fmt, FUN_053ec926(piVar1[0x55]), FUN_053ec972(piVar1[0x68]))`
-  - `piVar1 = DAT_053DD988` — runtime settings/menu-state struct pointer (slot holds a heap-ish
-    value 0x08A9C9F8 in the static image => runtime-assigned; neighbors are "no"/"yes"/"<photosettings>" rodata).
-  - **Field [0x55] (offset 0x154) = V-Log L enable flag** -> FUN_053EC926 = yes/no stringifier.
-  - Field [0x68] = option value (gamma/LUT choice) -> FUN_053EC972.
-  - Adjacent styles use [0x53]..[0x59] enable / [0x66]..[0x6C] option (scenery..l_bw_d block).
-- `vlog_gamma` colormode enum string 0x0543481F referenced from table at 0x054375C4 (single hit).
-- NOT yet traced: which function writes DAT_053DD988[0x55] (the model/capability decision).
-  No absolute literal refs to the slot exist in the static image; writer search needs Ghidra
-  xrefs-to-address over the full postboot5 + possibly postboot2.
+- **Menu-state struct base = fixed SDRAM address 0x08A9C9F8** (baked into the image;
+  referenced via 4 literal-pool slots: 0x053DD258, 0x053DD674, 0x053DD988, 0x053E10E0).
+  Struct spans >= 0xE70 bytes; fields are 4-byte enums (0=off/disabled, 1/2=on variants).
+- V-Log L item: enable = **field [0x55] = byte offset 0x154 = addr 0x08A9CB4C**,
+  option = field [0x68] = offset 0x1A0 = addr 0x08A9CB98.
+- Converters: FUN_053EC926(x): x∈{1,2}→"yes" else "no" (slots 0x053ECC54/50);
+  FUN_053EC972(x): x∈{1,2}→"detail" else "no_detail".
+- Format string `<item id="menu_item_id_ph_sty_vlog_l" enable="%s" option="%s" />\r\n`
+  at 0x0542B6B4 via slot 0x053DF1E0; emission call sites inside FUN_053DD76C
+  (refs at 0x053DEF68/84/A2/C0). Photo-style enable fields [0x4D..0x59],
+  option fields [0x60..0x6C] (byte offsets 0x134..0x1B0).
+- FUN_053DD626: generic field-enable checker (fields 0xEA..0x160, returns yes/no ptrs).
+- FUN_053DCE9A/FUN_053DCF3E: check fields 0xDA8..0xDD4 == 2 (feature-mode gate).
+- **Unlock hypothesis**: write 1 (or 2) to 0x08A9CB4C at runtime => menu shows V-Log L.
+  Open: who WRITES field [0x55] (re-evaluation risk => patch may be overwritten);
+  whether 0x08A9C000 region is reachable via service-USB read/write (unprobed);
+  whether the imaging pipeline actually honors vlog_gamma on G95 hardware.
+- Recording-limit: OSD only has 12h loop-rec message; postboot2 STC has SplitRecTime/
+  MaxSplitSize (clip-split). 29:59 enforcement NOT yet located.
 
 ## Recording-limit (29:59 cap) — open
 - postboot5 strings: `video_rec_time [%d] >= [%d]` @ 0x053CEAAC, `<` @ 0x053CEAD0,
