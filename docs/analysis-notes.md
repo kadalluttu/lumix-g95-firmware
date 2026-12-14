@@ -94,10 +94,13 @@ All ops read-only (0x35/0x5c). Key findings:
   (postboot5), 0x05800000–0x05C00000 (LUTs/floats), 0x08C00000/0x09800000 (structured),
   0x0A800000–0x0FFFFFFF = uniform 'EHL OQSWY…' fill (unused SDRAM) EXCEPT
   0x0B800000 (distinct high-entropy block, sha caca6dcc…); 0x6C–0x70 = 0xEF fill.
-- **loader3 @ physical 0** (vectors match reader view at 0x00000000): first ~1 KB =
-  basic CP15 init only (SCTLR c1,c0,#0 writes ×10, c0,c0,#5 MIDR reads ×9, cache ops,
-  DFSR read). NO exotic MPU setup found; rest of loader3 (39 KB) needs recursive
-  disassembly (capstone linear sweep desyncs; E:\Hermes\.venv-cs has capstone 5.0.x).
+- **loader3 @ physical 0** (vectors match reader view at 0x00000000): entry at 0 is a
+  one-hop LDR-pc jump to 0x74; first ~1.2 KB = basic CP15 init only (SCTLR c1,c0,#0
+  writes ×10, c0,c0,#5 MIDR reads ×9, cache ops, DFSR read); remaining ~39 KB = data
+  tables (incl. 0x04-0x06 link-space refs, 0x0A00000x words). Recursive capstone sweep
+  confirms **NO MPU/MMU remap setup in the bootloader** — any non-identity mapping of
+  0x08A9C000 would have to come from program.bin's ThreadX boot (unexplored; Ghidra
+  g95link has program auto-analyzed).
 - **DTB**: Cortex-A7 SoC 'panasonic,pvc02v-brb'; Linux guest (root=/dev/mtdblock0,
   slram0=0x93100000+4MB, slram1=0x93500000+9MB, memory@90200000). RTOS owns 0x08/0x8x.
 
