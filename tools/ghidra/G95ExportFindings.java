@@ -6,6 +6,8 @@ import ghidra.app.script.GhidraScript;
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.listing.*;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.*;
 import ghidra.program.model.data.DataTypeComponent;
 import java.nio.charset.StandardCharsets;
@@ -15,20 +17,22 @@ import java.util.*;
 
 public class G95ExportFindings extends GhidraScript {
     public void run() throws Exception {
-        Path out = Path.of(getScriptArgs()[0]);
+        Path outBase = Path.of(getScriptArgs()[0]);
         int decompileLimit = getScriptArgs().length > 1 ? Integer.parseInt(getScriptArgs()[1]) : 40;
+        String pname = currentProgram.getName().replaceAll("[^A-Za-z0-9_.]", "_");
+        Path out = outBase.resolve(pname);
         Files.createDirectories(out);
 
         // ---------- functions table ----------
         int total = 0;
         try (BufferedWriter t = Files.newBufferedWriter(out.resolve("functions.tsv"), StandardCharsets.UTF_8)) {
-            t.write("entry\tname\tbody_bytes\thas_return\tthunk\n");
+            t.write("entry\tname\tbody_bytes\texternal\tthunk\n");
             FunctionIterator fs = currentProgram.getFunctionManager().getFunctions(true);
             while (fs.hasNext()) {
                 Function f = fs.next();
                 total++;
                 t.write(f.getEntryPoint() + "\t" + f.getName() + "\t"
-                        + f.getBody().getNumAddresses() + "\t" + f.hasTransformedReturn() + "\t" + f.isThunk() + "\n");
+                        + f.getBody().getNumAddresses() + "\t" + f.isExternal() + "\t" + f.isThunk() + "\n");
             }
         }
         println("G95: " + total + " functions");
@@ -47,7 +51,9 @@ public class G95ExportFindings extends GhidraScript {
         // also scan raw initialized bytes for NUL-terminated ASCII runs
         for (MemoryBlock blk : currentProgram.getMemory().getBlocks()) {
             if (!blk.isInitialized()) continue;
-            byte[] data = blk.getBytes(0, blk.getSize());
+            int len = (int) Math.min(blk.getSize(), Integer.MAX_VALUE - 1L);
+            byte[] data = new byte[len];
+            currentProgram.getMemory().getBytes(blk.getStart(), data);
             int i = 0;
             while (i < data.length) {
                 int j = i;
@@ -71,7 +77,8 @@ public class G95ExportFindings extends GhidraScript {
                 "rectime", "rec time", "overheat", "temperature", "dc-g", "lumix",
                 "model", "threadx", "activation", "import", "4:2:2", "10-bit",
                 "10 bit", "timecode", "time code", "movie", "mp4", "avchd",
-                "gamut", "colormode", "creative", "analog", "rec run", "max_rec"));
+                "gamut", "colormode", "creative", "analog", "rec run", "max_rec",
+                "menu_item", "gamma", "sty_"));
         Map<Address, String> hits = new TreeMap<>();
         for (Map.Entry<Address, String> e : strings.entrySet()) {
             String low = e.getValue().toLowerCase(Locale.ROOT);
