@@ -183,7 +183,10 @@ class Reader:
                        device, 0, C.byref(cfg)))
         try:
             value = cfg.contents
-            if descriptor.configurations != 1 or value.value != 1 or value.count != 1:
+            # After a reconnect the device may advertise a second (full-speed)
+            # configuration alongside the high-speed one; config index 0 must
+            # still match the documented service profile exactly.
+            if descriptor.configurations not in (1, 2) or value.value != 1 or value.count != 1:
                 raise ValueError('Configuration geometry differs')
             interface = value.interface[0]
             if interface.count != 1:
@@ -307,7 +310,8 @@ def service_camera():
                          f'All Panasonic USB devices: ' + json.dumps(rows, indent=2))
     row = service[0]
     if (row['model'] not in MODELS
-            or (row['status'], row['service'], row['problem']) != ('OK', 'WinUSB', 0)):
+            or row['status'] != 'OK' or (row['service'] or '').lower() != 'winusb'
+            or row['problem'] != 0):
         raise ValueError('Camera PnP model, service or status differs: ' + json.dumps(row, indent=2))
     return row
 
@@ -410,7 +414,7 @@ def run_control(session):
 
 def run_probe(session):
     result = {'ok': True, 'probes': []}
-    for address in session.args.addresses:
+    for address in session.args.probe:
         data = session.reader.block(address)
         entry = {'address': hex(address), 'sha256': hashlib.sha256(data).hexdigest(),
                  'head': data[:32].hex()}

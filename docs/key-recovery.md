@@ -88,6 +88,8 @@ This is a hypothesis to verify by bounded probe — never an assumption.
 
 ## Session runbook (Windows, camera attached)
 
+**Field-verified 2026-12-13 on Miaw's DC-G95 (firmware 1.2).**
+
 Tooling: `tools/g95_usb_probe_windows.py` (read-only: `0x35` word reads and
 `0x5c` 1 KiB block reads only — `0x70` is deliberately absent because it
 timed out and froze the owner's GX9; `0x38` returned GX9 error frames).
@@ -95,24 +97,36 @@ Pinned libusb 1.0.30 DLL at
 `%LOCALAPPDATA%\Temp\lumix-g95-research\libusb-1.0.dll`
 (SHA-256 `7cbf37e7…1569f7`).
 
-1. **Service mode** — candidate combos, in order: G9-style
-   **Playback + AF/AE LOCK + Power ON**; GM-style Playback + Q.Menu + UP +
-   Power ON; GH2-style DISPLAY + AF/AE LOCK + Power ON. Expect no visible
-   change. Check with `--identify`: success = one `04da:2370` `ff/a0/b0`
-   device (NOT the normal PTP/storage interface).
-2. **WinUSB** — elevated `driver\install-g95-winusb.ps1` (UAC; one-time).
-3. **Control** — `--control`: three `0x35` word reads must return one
-   stable value (the G95's known control; the GX9's was `f2b0`).
-4. **Probe** — `--probe 0x90200000 0x93100000 0x93500000 0x93E80000`:
-   one 1 KiB read each. DTS-declared addresses first, program-base
-   hypothesis last. A class-8 error frame is a clean negative — stop, never
-   auto-retry. If the camera freezes (GX9 did this on a bad address):
-   power-cycle, re-enter service mode, resume.
-5. **Capture** — `--capture-program 0x93E80000 G95__V12.bin`: reads exactly
-   the program extent, revalidating the control word every 256 KiB, and
-   verifies the capture SHA-256 against the program component's directory
-   plaintext SHA-256 — a match proves the correct region without the key.
-6. **Scan** — `python3 tools/scan_key.py G95__V12.bin <capture>\memory.bin`
+1. **Service mode** — the G9/GX9 combos (Playback + AF/AE LOCK [+ Right],
+   with P mode, photo on card, single-shot drive) did **not** work on this
+   body. The G-line combo does: **hold DISPLAY + AF/AE LOCK while switching
+   power ON**. No visible symptom on the G95; the G-line indicator item
+   would be "ROM BACKUP" (Setup → wrench → last page), but the definitive
+   check is USB: one `04da:2370` `ff/a0/b0` device (NOT the normal
+   `04da:2372` PTP/storage interface). A 2 s USB watcher
+   (`watch_service.sh`) catches the transition automatically.
+2. **WinUSB** — elevated `driver\install-g95-winusb.ps1` (UAC; one-time;
+   verified working — binds oem.inf to `USB\VID_04DA&PID_2370`).
+3. **Control** — `--control`: `0x35` index `0x2000` selector `0x0010`
+   returns a stable `0x0000` on this body (the GX9's was `f2b0`).
+4. **Probe** — verified reads: `0x90200000` (test-pattern data),
+   `0x93100000` and `0x93500000` (both SquashFS, `hsqs` magic — the slram
+   rootfs images), `0x93E80000` (ARM entry `ldr pc, [pc, #0x74]` — the
+   program base, exactly the GX9 layout +0x10000000).
+5. **Capture** — `--capture-program 0x93E80000 G95__V12.bin`. The camera
+   auto-slept at 92.7% (known GX9 behavior); wake/reconnect and resume the
+   missing range with `--capture START END`, then stitch (verify the
+   overlap blocks match). After a reconnect the device advertises **2
+   configurations** (a full-speed variant joins the high-speed one) — the
+   tool accepts both, config 0 must still match the service profile.
+   The stitched 9,895,936-byte image contains the ThreadX banner
+   `ThreadX SMP/Cortex-A7/RVDS Version G5.6.1.5.1 / v2.0rel2.6` (same as
+   the GX9). Its SHA-256 differs from the update component's plaintext
+   hash because early runtime-initialized data sections differ in RAM
+   (the GX9's RAM image matched its update only after offset `0xd0000`);
+   the key lives in the unchanged .text region, so the scan runs on the
+   RAM image directly.
+6. **Scan** — `python3 tools/scan_key.py G95__V12.bin <program_ram.bin>`
    (~47 min unattended) → the key → `tools/try_keys.py G95__V12.bin --key …`
    to decode and verify all 29 encrypted components.
 
