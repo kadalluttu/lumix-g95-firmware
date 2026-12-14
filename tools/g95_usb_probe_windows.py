@@ -431,7 +431,8 @@ def selftest():
 class Session:
     def __init__(self, args):
         self.args = args
-        self.workspace = Path(os.environ['LOCALAPPDATA']) / 'Temp' / 'lumix-g95-research'
+        self.workspace = Path(os.environ.get('LUMIX_G95_WORKSPACE',
+                                             r'E:\Hermes\lumix-g95-research'))
         self.dll = args.dll or self.workspace / 'libusb-1.0.dll'
         stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
         self.directory = self.workspace / 'captures' / f'{stamp}-{args.mode_name}'

@@ -6,7 +6,7 @@
 import os
 import re
 
-OUT = r"C:\Users\hapsa\AppData\Local\Temp\lumix-g95-research\ghidra-out"
+OUT = r"E:\Hermes\lumix-g95-research\ghidra-out"
 os.makedirs(OUT, exist_ok=True)
 
 prog = currentProgram

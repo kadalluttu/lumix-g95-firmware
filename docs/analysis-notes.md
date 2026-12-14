@@ -85,5 +85,5 @@ Never send 0x70 or 0x38. Stop at first error; no retries.
 
 ## Tooling
 - tools/ghidra/G95ExportFindings.java: per-program output subdirs, extended keywords
-  (menu_item, gamma, sty_). Run via Temp/lumix-g95-research/run-ghidra-link.cmd.
+  (menu_item, gamma, sty_). Run via E:\Hermes\lumix-g95-research\run-ghidra-link.cmd.
 - Exports: functions.tsv, strings.tsv, keyword_strings.tsv, keyword_xrefs.tsv, targeted_decompiled.c.

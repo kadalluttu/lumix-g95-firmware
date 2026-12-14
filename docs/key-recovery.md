@@ -108,7 +108,7 @@ Tooling: `tools/g95_usb_probe_windows.py` (read-only: `0x35` word reads and
 `0x5c` 1 KiB block reads only — `0x70` is deliberately absent because it
 timed out and froze the owner's GX9; `0x38` returned GX9 error frames).
 Pinned libusb 1.0.30 DLL at
-`%LOCALAPPDATA%\Temp\lumix-g95-research\libusb-1.0.dll`
+`E:\Hermes\lumix-g95-research\libusb-1.0.dll`
 (SHA-256 `7cbf37e7…1569f7`).
 
 1. **Service mode** — the G9/GX9 combos (Playback + AF/AE LOCK [+ Right],
