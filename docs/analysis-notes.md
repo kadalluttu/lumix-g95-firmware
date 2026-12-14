@@ -161,6 +161,34 @@ All ops read-only (0x35/0x5c). Key findings:
   post** (Luminar/LightCraft/DaVinci) — equivalent to the NX300M nxlut
   workflow, minus in-camera real-time LUT/view-assist (absent on this body).
 
+### High-frame-rate mode census (2026-12-14, post-edit: 120p/100p question)
+- postboot5 format dictionary contains **FHD 120p modes**: `mp4_120p_20mbps`
+  (0x85280), `mp4_120p_40mbps` (0x852dc), `mp4_120p_80mbps` (0x8537e), plus
+  `mp4_100p_40mbps` / `mp4_100p_80mbps`. No `_4k` suffix on ANY 100p/120p name.
+- The G95's shipped HSV mode ("FHD, sensor output 120fps, 20Mbps") matches
+  `mp4_120p_20mbps` exactly => 120fps FHD capture is a SHIPPING feature
+  (Creative Video > High Speed), recorded as slow-motion files via stretched
+  timestamps. postboot2 rec-metadata template carries `HighSpeedSet = %d` and
+  `<VFRRatio VRFRState="constant">` XML — native VFR/HSV machinery in the
+  rec pipeline.
+- **4K-class ceiling in the dictionary = 60p** (`mp4ed_60p_150mbps_4k`,
+  `mov_60p_150mbps_4k`) + `c48p` variants. fps tokens across ALL format names:
+  24/25/30/50/60/100/120/c24/c48 — 100/120 exist ONLY as FHD. **No 4K 100p/120p
+  mode is coded anywhere** => 4K120p is not unlockable (no mode definition to
+  enable) and hardware-walled anyway (2019 sensor 4K readout = 30p-class,
+  cropped; 4K120 needs ~8x 4K30 throughput).
+- Open research candidates (require 0x9c proof + live-struct discovery):
+  (a) real-time NORMAL-speed FHD 120p (names exist in shared dictionary; no
+  G95 menu path — S&Q semantics on this generation are slow-motion only);
+  (b) 4K 60p@150Mbps (dictionary has it; the same-era G9 does full-width 4K60,
+  so the G95 cap may be firmware/processing rather than sensor — unknown which
+  sensor readout mode G95 4K30-crop uses; empirical test needed).
+- Zero-cost empirical check for (a): shoot HSV on G95, inspect file with
+  MediaInfo (encoded fps + timing) to see what the shipped mode actually writes.
+- Dictionary is SHARED across the Lumix family (10-bit MOV, C4K, a4k/a6k
+  anamorphic, 200mbps modes belong to other models' capability tables); the
+  G95 menu exposes only what its capability table selects.
+
 ### Video-mode matrix census (firmware >> shipped on G95)
 - postboot5 format-name pool (link ~0x5434A38+): containers mp4 / mp4ed / mov /
   avchd / mp4hevc(HEVC); 4K 24/25/30p@100Mbps (SHIPPED), 4K 50/60p@150Mbps,
