@@ -9,7 +9,9 @@ the G95 needs its own key, recoverable via the GX9 service-USB method
 (see docs/key-recovery.md).
 
 Usage:
-    python3 try_keys.py G95__V12.bin
+    python3 try_keys.py G95__V12.bin                    # known community keys
+    python3 try_keys.py G95__V12.bin --key 00112233...  # test a candidate
+                                                       # (from tools/scan_key.py)
 """
 import argparse
 import hashlib
@@ -29,7 +31,15 @@ KEYS = {
 def main():
     ap = argparse.ArgumentParser(description="G95 known-key test")
     ap.add_argument("image")
+    ap.add_argument("--key", action="append", default=[], metavar="HEX",
+                    help="additional 16-byte key to test, hex (repeatable)")
     args = ap.parse_args()
+
+    keys = dict(KEYS)
+    for i, keyhex in enumerate(args.key):
+        if len(keyhex) != 32 or not all(c in "0123456789abcdefABCDEF" for c in keyhex):
+            ap.error(f"--key must be 32 hex chars (16 bytes): {keyhex!r}")
+        keys[f"candidate #{i + 1}"] = keyhex
 
     IMAGE = open(args.image, "rb").read()
     comps = parse(IMAGE)
@@ -49,7 +59,7 @@ def main():
     raw = IMAGE[small["offset"]:small["offset"] + small["size"]]
 
     winner = None
-    for label, keyhex in KEYS.items():
+    for label, keyhex in keys.items():
         plain = decode(raw, small["iv"], bytes.fromhex(keyhex))
         ok = hashlib.sha256(plain).digest() == small["sha"]
         print(f"  {label}: {'*** KEY WORKS ***' if ok else 'no'}")
