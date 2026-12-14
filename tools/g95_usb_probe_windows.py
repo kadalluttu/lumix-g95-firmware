@@ -9,8 +9,12 @@ retry. Every USB exchange is logged; the tool stops at the first error.
 Protocol ops are the GX9-proven safe set ONLY:
   0x35  indexed settings word read (the known-control establishment)
   0x5c  absolute 1 KiB block read (class-one, 1,030-byte frames)
+  0x9c  two-byte RAM write -- OPT-IN via --write, never automatic; requires
+        --expect-original guard bytes, single attempt, ACK check, block
+        readback and control re-read (layout proven on GX9, see
+        lumix-firmware-research docs/gx9-ram-write.md)
 0x70 is deliberately absent: it timed out and froze the owner's GX9.
-0x38 is absent: GX9 returned error frames for it. No write op exists here.
+0x38 is absent: GX9 returned error frames for it.
 
 G95 RAM-map evidence (Panasonic's published G90/G91/G95/G99 Linux 3.18.18
 source, arch/arm/boot/dts/pvc02v-dsc.dts): Linux memory@90200000 (47 MB),
@@ -26,6 +30,8 @@ Usage:
     python3 tools/g95_usb_probe_windows.py --control
     python3 tools/g95_usb_probe_windows.py --probe 0x90200000 0x93E80000
     python3 tools/g95_usb_probe_windows.py --capture-program 0x93E80000 G95__V12.bin
+    python3 tools/g95_usb_probe_windows.py --write 0x08A9CB4C --write-data 0100 \
+        --expect-original 0000 --write-dry-run
 """
 from __future__ import annotations
 
@@ -132,6 +138,36 @@ def error_status(reply):
     if len(reply) != 16:
         return None
     return {'hex': reply.hex(), 'status_bytes': reply[4:8].hex()}
+
+
+# --- guarded RAM write (operation 0x9c; layout proven on GX9, see
+# lumix-firmware-research docs/gx9-ram-write.md) ---
+WRITE_ACK = bytes.fromhex('0800ff01000000000000000000000000')
+
+
+def write_packet(address, data):
+    """16-byte class-8 write frame: 08 00 ff 9c <addr LE32> <2 data bytes>
+    <zeros 10..13> <checksum[14]> <00[15]>. Exactly two bytes per write."""
+    if len(data) != 2:
+        raise ValueError('Write is exactly two bytes')
+    if address % 2:
+        raise ValueError('Write address must be even (halfword-aligned)')
+    request = bytearray(16)
+    request[:4] = bytes((8, 0, 0xFF, 0x9C))
+    request[4:8] = address.to_bytes(4, 'little')
+    request[8:10] = data
+    request[14] = sum(request[1:14]) & 255
+    return bytes(request)
+
+
+def write_ack_response(reply):
+    """Validate the documented success ACK; anything else is a failure (no retry)."""
+    if len(reply) != 16:
+        raise ValueError('Invalid write response length')
+    if reply != WRITE_ACK:
+        raise ValueError('Write not acknowledged: ' + reply.hex()
+                         + (' ' + json.dumps(error_status(reply)) if reply[:4] != WRITE_ACK[:4] else ''))
+    return True
 
 
 class Reader:
@@ -270,6 +306,26 @@ class Reader:
             raise ValueError('Camera rejected the block read: ' + json.dumps(error_status(reply)))
         return block_response(reply, request)
 
+    def write(self, address, data):
+        """Send one guarded 0x9c write. No retry, ever; caller must have
+        verified the original value and must read back afterwards."""
+        request = write_packet(address, data)
+        self.event('write_request', address=hex(address), data=data.hex())
+        self.prepare(0)
+        self.requests += 1
+        self.bulk(1, request, len(request))
+        time.sleep(0.1)
+        self.prepare(1)
+        kind = self.bulk(0x82, None, 1)[0]
+        if kind != 8:
+            raise ValueError('Unexpected write response class ' + str(kind) + '; stopped, no retry')
+        self.prepare(1)
+        reply = self.bulk(0x82, None, 16)
+        self.validated += 1
+        write_ack_response(reply)
+        self.event('write_ack', address=hex(address), ack=reply.hex())
+        return True
+
     def close(self):
         if self.handle:
             if self.claimed:
@@ -325,6 +381,28 @@ def selftest():
     assert actual[-2:] == bytes.fromhex('9f00')
     assert hashlib.sha256(actual).hexdigest() == \
         '0826cc0ef0b0f96ebce4d2b0dc7a9f2f553ed09c547ba68c49eb8943b889d7c9'
+    # GX9-proven write frame (docs/gx9-ram-write.md): 0x9c write of a55a to 0x85370020
+    assert write_packet(0x85370020, bytes.fromhex('a55a')).hex() == \
+        '0800ff9c20003785a55a000000007600'
+    try:
+        write_packet(0x85370021, bytes.fromhex('a55a'))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Odd write address accepted')
+    try:
+        write_packet(0x85370020, bytes.fromhex('a55a00'))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Three-byte write accepted')
+    write_ack_response(WRITE_ACK)
+    try:
+        write_ack_response(bytes.fromhex('0800ff02000000000000000000000000'))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Non-success write ACK accepted')
     # G95 hypothesis address: header and checksum derived independently
     g95 = block_packet(0x93E80000)
     assert g95[:12].hex() == '0100ff5c0000e8930004e893'
@@ -423,6 +501,58 @@ def run_probe(session):
     return result
 
 
+def run_write(session):
+    """Guarded two-byte RAM write. Sequence: control read -> block read ->
+    original-value guard -> single 0x9c write -> ACK check -> block readback
+    -> control re-read. Any mismatch stops the session; there is no retry."""
+    address = session.args.write
+    data = session.args.write_data
+    expect = session.args.expect_original
+    result = {'ok': False, 'mode': 'write', 'address': hex(address),
+              'requested_data': data.hex() if data else None,
+              'dry_run': bool(session.args.write_dry_run)}
+    control_before = session.reader.word()
+    result['control_before'] = control_before.hex()
+    block_addr = address & ~(BLOCK - 1)
+    before = session.reader.block(block_addr)
+    offset = address - block_addr
+    current = before[offset:offset + 2]
+    result['original'] = current.hex()
+    if expect is not None and current != expect:
+        result['error'] = 'Original-value guard failed; NO write attempted'
+        print(f"guard: at {address:#x} found {current.hex()}, expected {expect.hex()}; "
+              'no write attempted')
+        return result
+    print(f"guard OK: {address:#x} currently {current.hex()}")
+    if session.args.write_dry_run:
+        result['ok'] = True
+        print('dry run: guard pipeline validated, no write sent')
+        return result
+    if expect is None:
+        result['error'] = '--expect-original is REQUIRED for a real write'
+        print(result['error'])
+        return result
+    session.reader.write(address, data)
+    after = session.reader.block(block_addr)
+    result['readback'] = after[offset:offset + 2].hex()
+    result['readback_ok'] = after[offset:offset + 2] == data
+    changed = [i for i in range(BLOCK) if before[i] != after[i]]
+    result['changed_block_offsets'] = [hex(i) for i in changed]
+    result['block_unchanged_except_target'] = changed == [offset, offset + 1]
+    control_after = session.reader.word()
+    result['control_after'] = control_after.hex()
+    result['control_stable'] = control_before == control_after
+    result['ok'] = (result['readback_ok'] and result['block_unchanged_except_target']
+                    and result['control_stable'])
+    print(f"write {address:#x}: {current.hex()} -> {result['readback']}  "
+          f"readback {'OK' if result['readback_ok'] else 'MISMATCH'}; "
+          f"block diff {result['changed_block_offsets']}; "
+          f"control {'STABLE' if result['control_stable'] else 'CHANGED'}")
+    if not result['ok']:
+        print(f"RESTORE HINT: to revert, write {current.hex()} back to {address:#x}")
+    return result
+
+
 def run_capture(session):
     start, end, expect = session.args.range
     result = {'ok': False, 'start': hex(start), 'end_exclusive': hex(end),
@@ -481,13 +611,21 @@ def main():
                         help='capture [START, END) by 1 KiB reads')
     parser.add_argument('--capture-program', nargs=2, metavar=('BASE', 'IMAGE'),
                         help='capture the program extent at BASE, verified against IMAGE')
+    parser.add_argument('--write', type=lambda s: int(s, 0), metavar='ADDR',
+                        help='guarded two-byte RAM write (op 0x9c) at ADDR (hex, even)')
+    parser.add_argument('--write-data', type=lambda s: bytes.fromhex(s), metavar='HEX',
+                        help='exactly two hex bytes to write, e.g. 0100')
+    parser.add_argument('--expect-original', type=lambda s: bytes.fromhex(s), metavar='HEX',
+                        help='two hex bytes that MUST be present before writing (guard)')
+    parser.add_argument('--write-dry-run', action='store_true',
+                        help='run the full guard pipeline but never send the write')
     parser.add_argument('--dll', type=Path)
     args = parser.parse_args()
     modes = [bool(m) for m in (args.control, bool(args.probe), bool(args.capture),
-                               bool(args.capture_program))]
+                               bool(args.capture_program), bool(args.write))]
     args.mode_name = ('control' if args.control else 'probe' if args.probe else
                       'capture' if args.capture else 'capture-program'
-                      if args.capture_program else 'none')
+                      if args.capture_program else 'write' if args.write else 'none')
 
     selftest()
     if args.selftest:
@@ -496,7 +634,8 @@ def main():
         print(json.dumps(pnp_rows(), indent=2))
         return 0
     if sum(modes) != 1:
-        parser.error('choose exactly one of --control, --probe, --capture, --capture-program')
+        parser.error('choose exactly one of --control, --probe, --capture, '
+                     '--capture-program, --write')
     if sys.platform != 'win32':
         parser.error('Run locally on the Windows PC connected to the G95')
 
@@ -517,6 +656,8 @@ def main():
             result.update(run_control(session))
         elif args.probe:
             result.update(run_probe(session))
+        elif args.write:
+            result.update(run_write(session))
         else:
             result.update(run_capture(session))
     except (Exception, KeyboardInterrupt) as error:
