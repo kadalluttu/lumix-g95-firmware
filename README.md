@@ -18,6 +18,9 @@ changes**.
 | All 38 components mapped (names, sizes, flags, IVs, plaintext SHA-256s) | ✅ |
 | Component architecture identified (ThreadX main + embedded Linux + APU + focus system) | ✅ |
 | Known community keys tested (G9, GM1/GM5) | ❌ per-model key — G95 needs its own |
+| RAM map evidence (Panasonic's published Linux 3.18.18 source) | ✅ memory@90200000, slram→0x93E00000, program-base hypothesis 0x93E80000 |
+| Session tooling (read-only probe + capture, WinUSB driver) | ✅ `tools/g95_usb_probe_windows.py`, `driver/` |
+| Key scanner (batched, self-tested offline) | ✅ `tools/scan_key.py` |
 | G95 key recovery (service-USB capture — needs the physical camera) | ⏳ next step |
 | Full decode → analysis → RAM unlock | ⏳ |
 
@@ -28,6 +31,14 @@ changes**.
 # real URL is behind a CGI redirect), then:
 python3 tools/analyze_g95.py G95__V12.bin   # parse + verify the container
 python3 tools/try_keys.py G95__V12.bin      # test known keys (currently: none work)
+
+# key-recovery session (Windows, camera in service mode — see
+# docs/key-recovery.md for the full runbook):
+python3 tools/g95_usb_probe_windows.py --identify            # service interface present?
+python3 tools/g95_usb_probe_windows.py --control            # known control word
+python3 tools/g95_usb_probe_windows.py --probe 0x93E80000   # bounded 1 KiB probes
+python3 tools/g95_usb_probe_windows.py --capture-program 0x93E80000 G95__V12.bin
+python3 tools/scan_key.py G95__V12.bin <capture-dir>/memory.bin   # find the key
 ```
 
 ## What's inside the G95's firmware

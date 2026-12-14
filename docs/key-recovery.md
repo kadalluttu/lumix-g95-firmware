@@ -65,6 +65,57 @@ With the key confirmed, `tools/try_keys.py` logic applies: every one of the
 G9 playbook applies: Ghidra analysis, QEMU emulation, and the RAM-unlock
 port (service-mode USB injection via the V-Log L activation trigger).
 
+## G95 RAM-map evidence (Panasonic's published Linux source)
+
+Panasonic's OSS distribution for **DC-G90/G91/G95/G99** (and FZ1000II /
+TZ95 / ZS80 / G100 / S5) ships the camera's own Linux 3.18.18 source:
+`https://ospo.panasonic.com/oss/source/dsc/DC-FZ1K2/linux-3.18.18.tar.gz`
+(SHA-256 `3c4777982308bfd9c9b3929a75c9dd3a78a74f5401b110f88e6a14c89deb234e`).
+`arch/arm/boot/dts/pvc02v-dsc.dts` declares:
+
+- Linux `memory@90200000`, 47 MB → `0x90200000..0x93100000`
+- `slram0` at `0x93100000` (+4 MB), `slram1` at `0x93500000` (+9 MB) —
+  RAM-backed MTD devices (the rootfs images), ending at `0x93E00000`
+- UART at `0x7f052000`; the platform is `mach-pvc` (same family the GX9
+  investigation used for its initial address)
+
+On the GX9, the analogous layout (SquashFS images ending `0x83E00000`,
+page tables at `0x83E70000`) put the ThreadX main program at
+`0x83E80000..0x847F0000` — exactly the update's 9,895,936-byte program
+extent. The G95's program component is the **same 9,895,936 bytes**, giving
+the working hypothesis **program base `0x93E80000`** (GX9 map +0x10000000).
+This is a hypothesis to verify by bounded probe — never an assumption.
+
+## Session runbook (Windows, camera attached)
+
+Tooling: `tools/g95_usb_probe_windows.py` (read-only: `0x35` word reads and
+`0x5c` 1 KiB block reads only — `0x70` is deliberately absent because it
+timed out and froze the owner's GX9; `0x38` returned GX9 error frames).
+Pinned libusb 1.0.30 DLL at
+`%LOCALAPPDATA%\Temp\lumix-g95-research\libusb-1.0.dll`
+(SHA-256 `7cbf37e7…1569f7`).
+
+1. **Service mode** — candidate combos, in order: G9-style
+   **Playback + AF/AE LOCK + Power ON**; GM-style Playback + Q.Menu + UP +
+   Power ON; GH2-style DISPLAY + AF/AE LOCK + Power ON. Expect no visible
+   change. Check with `--identify`: success = one `04da:2370` `ff/a0/b0`
+   device (NOT the normal PTP/storage interface).
+2. **WinUSB** — elevated `driver\install-g95-winusb.ps1` (UAC; one-time).
+3. **Control** — `--control`: three `0x35` word reads must return one
+   stable value (the G95's known control; the GX9's was `f2b0`).
+4. **Probe** — `--probe 0x90200000 0x93100000 0x93500000 0x93E80000`:
+   one 1 KiB read each. DTS-declared addresses first, program-base
+   hypothesis last. A class-8 error frame is a clean negative — stop, never
+   auto-retry. If the camera freezes (GX9 did this on a bad address):
+   power-cycle, re-enter service mode, resume.
+5. **Capture** — `--capture-program 0x93E80000 G95__V12.bin`: reads exactly
+   the program extent, revalidating the control word every 256 KiB, and
+   verifies the capture SHA-256 against the program component's directory
+   plaintext SHA-256 — a match proves the correct region without the key.
+6. **Scan** — `python3 tools/scan_key.py G95__V12.bin <capture>\memory.bin`
+   (~47 min unattended) → the key → `tools/try_keys.py G95__V12.bin --key …`
+   to decode and verify all 29 encrypted components.
+
 ## Safety rules (from the community porting guide)
 
 - Read-only first: establish word reads and known controls **before** any
