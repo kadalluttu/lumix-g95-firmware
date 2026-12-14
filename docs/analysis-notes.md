@@ -128,18 +128,68 @@ All ops read-only (0x35/0x5c). Key findings:
       virtual 0x08A00000–0x08AFFFFF remapped elsewhere, 0x08900000 section identity).
 - All ops this session were strictly read-only; nothing was written to the camera.
 
-### DECISIVE TEST (pending owner)
-Power-cycle the G95 to NORMAL mode (no button combo) and check the photo-style
-list:
-- **V-LogL selectable in normal mode** => G95 ships with V-Log L enabled; no
-  unlock/write ever needed. Verify flat-log recording + metadata, then close
-  the project as "already available".
-- **Hidden/greyed in normal mode** => service mode masks the gate; the unlock
-  is still needed and we must locate the struct's physical page (hypothesis b):
-  recursive Ghidra disassembly of postboot5 init/writer paths + program boot
-  code for MPU region setup; fingerprint-scan candidate live regions
-  (0x08C/0x090/0x094/0x098 structured records; 0x0B800000 exception block)
-  for menu-enum data after a style toggle diff.
+### RESOLVED: V-Log L is NATIVE on G95 — unlock premise false (official evidence, 2026-12-14)
+- Panasonic NA launch press release: "4:2:0 / 8-bit log recording is available
+  with the **pre-installed V-Log L**" — 12 stops DR.
+- imaging-resource review (May 2019, $1197 launch): "V-LogL included" (pro);
+  "second Lumix camera after the GH5S to offer it pre-installed"; cons note
+  "No 4K 60p" + cropped (~1.25x) 4K30.
+- Panasonic CN spec page photo-style list: 标准/生动/自然/单色/L.单色/L.单色 D/
+  风景/肖像/自定义/Cinelike D/Cinelike V/**V-LogL**.
+- Owner's service-mode toggle to V-LogL = consistent with native availability.
+- => Nothing to unlock; the RAM write was never needed for V-Log L. The
+  struct-zero mystery (reader sees 0 at 0x08A9C9F8 while the live menu renders)
+  remains a research curiosity, not a blocker.
+- Closing confirmation (owner): power-cycle to NORMAL mode, verify V-LogL in the
+  photo-style list, record a short clip => flat 8-bit log image; apply a .cube
+  in post to verify the gamma.
+- G95 official video: 4K 30/25/24p @100Mbps (cropped), FHD 60p/50p/30p/25p,
+  high-speed FHD sensor output 120/100/90/75/60/50fps, V-LogL 4:2:0 8-bit,
+  HDMI 4:2:2 8-bit out, mic + headphone jacks, no recording time limit.
+
+### LUT import: definitively NOT supported on G95
+- LUMIX Lab LUT Transfer compatible models: DC-S5M2/S5M2X/G9M2/S9/GH7/S1RM2/
+  S1M2/S1M2ES/L10 — **G95 not included** (Panasonic support matrix, 2026).
+- Zero .cube/LUT-parser infrastructure in any of the 38 decoded components;
+  only internal gamma keys (vlog_gamma, 709like). No LUT-library menu
+  (that is a G9M2/S5II-era feature with its own .cube parser + Real-Time LUT).
+- RAM injection cannot create a LUT library (no parser exists to feed).
+- Theoretical residual path: reprogramming an existing style's tone curves in
+  the live float region 0x058–0x05C ("custom look inside an existing slot") —
+  unproven, low priority vs. the native workflow below.
+- **Recommended workflow (zero mods): shoot V-LogL natively → apply .cube in
+  post** (Luminar/LightCraft/DaVinci) — equivalent to the NX300M nxlut
+  workflow, minus in-camera real-time LUT/view-assist (absent on this body).
+
+### Video-mode matrix census (firmware >> shipped on G95)
+- postboot5 format-name pool (link ~0x5434A38+): containers mp4 / mp4ed / mov /
+  avchd / mp4hevc(HEVC); 4K 24/25/30p@100Mbps (SHIPPED), 4K 50/60p@150Mbps,
+  C4K(c4k) 24/30/60p + C48p@150Mbps, anamorphic(a4k) 24/25/30/60/48p, a6k 30p.
+- postboot2 name/metadata table (link 0x4FB4A04+): HLG, V-Gamut, LongGOP,
+  Intra (ALL-I), 420_/422_/444_ chroma tags, LPCM, NonDrop, MONOCHROME_HC,
+  VIVID/STANDARD/CINELIKE_D/L.MONOCHROME(_D)/NATURAL/PORTRAIT/SCENERY/FLAT/
+  V-LogL/STILL + "LEICA/Panasonic Static Metadata" XML names; VFRRatio +
+  AspectRatio XML builders; SplitRecTime/MaxSplitSize rec-size machinery.
+- postboot5 gated menu items: videoformat_avchd/mp4/mp4ed/mov/mp4hevc
+  (enable="%s"), 4kcrop off/20/40, recmode program_ae/ia/aperture_ae/shutter_ae/
+  C1-C3/creative_movie/creative_ctrl/scene_guide/panorama, 4kphoto(+pre-burst),
+  burst SH/H/M/L, ph_sty_hlg.
+- **Class A (plausibly enable-able — algorithm/metadata switches, if the Venus
+  pipeline supports them)**: anamorphic de-lock for shipped modes, HLG gamma,
+  V-Gamut metadata, LPCM audio, HEVC containers (mp4ed/mp4hevc).
+- **Class B (hardware-walled — 2019 sensor/encoder/Venus limits)**: 4K60
+  (readout; G95 = cropped 4K30 vs GH5/G9 full-width 4K60), internal 10-bit
+  4:2:2/4:4:4 (body is 8-bit 4:2:0; HDMI out is 4:2:2 8-bit only), C4K48/60p,
+  6K a6k, likely 150Mbps & ALL-Intra (encoder/card-write headroom).
+- Any Class A attempt still requires: 0x9c write proven on G95 + discovery of
+  the LIVE video-mode structures (videoformat_*/recmode are separate menu
+  trees from the ph_sty block => different structs; same reader-visibility
+  problem applies).
+- Lead (low confidence): postboot2 reads \PRIVATE\MODELINF\MODELINF.DAT from
+  the SD card adjacent to the Static-Metadata XML strings — likely metadata
+  stamping, not feature gating; but SD-side data would be editable without any
+  firmware/RAM mod if it ever influences feature presentation. Caution:
+  tampering could corrupt metadata/recording.
 
 ## Camera-session runbook (next service-USB session)
 Prereq: G95 in service mode (hold DISPLAY + AF/AE LOCK while powering ON), USB connected.
