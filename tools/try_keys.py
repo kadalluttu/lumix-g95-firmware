@@ -25,6 +25,7 @@ from analyze_g95 import decode, parse
 KEYS = {
     "G9 v2.7 (MC471)": "e30b70e1bdc61dacc7057545d85d0b1d",   # flwrgirl/lumix-g9-firmware
     "GM1/GM5": "350481b566d22d5b89dc46775e644622",            # flickering-star test vector
+    "G95 v1.2": "b84c0a94e1938584aa529796fdb3e5ad",          # recovered in this repo, 2026-12-13
 }
 
 

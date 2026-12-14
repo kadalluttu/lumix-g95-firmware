@@ -1,5 +1,19 @@
 # G95 key recovery — the GX9 method
 
+**RECOVERED 2026-12-13.** The G95 v1.2 key is
+`b84c0a94e1938584aa529796fdb3e5ad` (5-round AES-128-CBC, per-component
+IVs from the UPD directory). Found at program image offset `0x91ad58`
+(service address `0x9471ad58`) by scanning the RAM-captured main program
+— every one of the 29 encrypted components now decodes to its directory
+plaintext SHA-256 (`tools/try_keys.py` verifies all of them by default).
+The G95/G90/G91 images are byte-identical, so this key covers all three
+bodies on firmware 1.2.
+
+Session facts (all field-verified on a DC-G95, firmware 1.2): service
+entry = DISPLAY + AF/AE LOCK held while powering on; control word
+(0x35, 0x2000, 0x0010) = 0x0000; program base 0x93E80000; full runbook
+below.
+
 The G95's firmware uses a per-model key (verified: the G9's and GM1/GM5's
 keys don't decode it). The community's proven recovery path, demonstrated
 on the GX9, needs **the physical camera** and about 30 minutes.

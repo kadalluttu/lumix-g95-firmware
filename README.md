@@ -21,8 +21,9 @@ changes**.
 | RAM map evidence (Panasonic's published Linux 3.18.18 source) | ✅ memory@90200000, slram→0x93E00000, program-base hypothesis 0x93E80000 |
 | Session tooling (read-only probe + capture, WinUSB driver) | ✅ `tools/g95_usb_probe_windows.py`, `driver/` |
 | Key scanner (batched, self-tested offline) | ✅ `tools/scan_key.py` |
-| G95 key recovery (service-USB capture — needs the physical camera) | ⏳ next step |
-| Full decode → analysis → RAM unlock | ⏳ |
+| **G95 key recovery** (service-USB capture, 2026-12-13) | ✅ **key found: `b84c0a94e1938584aa529796fdb3e5ad`** |
+| **Full decode** (all 29 encrypted components verified against directory SHA-256s) | ✅ |
+| Analysis (Ghidra/QEMU) → RAM unlock (V-Log L, recording limits) | ⏳ next |
 
 ## Quick start
 
