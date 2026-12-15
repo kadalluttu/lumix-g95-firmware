@@ -161,6 +161,42 @@ All ops read-only (0x35/0x5c). Key findings:
   post** (Luminar/LightCraft/DaVinci) — equivalent to the NX300M nxlut
   workflow, minus in-camera real-time LUT/view-assist (absent on this body).
 
+### HEVC / mp4ed verdict + menu-template forensics (2026-12-14)
+- **HEVC is hardware-walled on G95.** All three `mp4hevc` quality entries in the
+  firmware dictionary are `4k_10bit` (30p/25p/24p @72Mbps). The G95's pipeline
+  is 8-bit only — no 10-bit path exists to feed an HEVC encoder. No camera in
+  the G95/G90/G91/GX9 generation ships HEVC video (Panasonic HEVC rec started
+  with S1H/S5, 2019-2020 full-frame flagships). The `_RECMODE_MP4HEVC[IN]`
+  API/settings strings are shared-codebase plumbing (same system across all
+  Lumix models); on G95 it returns "not supported." Flipping the menu flag
+  cannot create encoder config, rate-control tables, or a 10-bit pipeline.
+- **`mp4ed` entries** (200/400Mbps ALL-Intra, C4K, 10-bit, a4k/a6k anamorphic
+  variants) — same hardware wall, even higher throughput demands. Not
+  deliverable.
+- **Menu XML template forensics (postboot5):**
+  - `menu_item_id_4kcrop` parent: `enable="yes"` HARDCODED in one template
+    (0x33204), `enable="no"` in another (0x34560). Children (off/20/40) are
+    `enable="%s"` runtime-gated. The 4K Crop item may already be visible or
+    conditionally shown — owner menu-check needed.
+  - `menu_item_id_videoformat_avchd/mp4/mp4ed/mov/mp4hevc`: all `enable="%s"`.
+  - `menu_item_id_v_quality_*`: ~90 quality entries, all `enable="%s"`.
+    No 120p/100p quality menu items exist anywhere.
+  - `menu_item_id_ph_sty_hlg`: `enable="%s" option="%s"` — runtime-gated.
+  - `menu_item_id_recmode_creative_ctrl/scene_guide/panorama`: all `enable="%s"`.
+  - `menu_item_id_creative_movie_program_ae/aperture_ae/shutter_ae/manual_exposure`:
+    all `enable="%s"`.
+- **Capability source:** `\PRIVATE\MODELINF\MODELINF.DAT` on SD card (read by
+  postboot2). The `enable="%s"` fields are filled at runtime from capability
+  data queried via this file or internal capability tables. If MODELINF.DAT
+  contains per-model feature flags, SD-side editing could theoretically enable
+  gated features without RAM writes — but this is unverified and risky
+  (could corrupt recording/metadata).
+- **Firmware self-identifies as "G90"** (`<modelname>G90</modelname>` in
+  product XML) — confirms G95/G90/G91 byte-identical firmware.
+- **Camera USB state at time of checks:** not connected (no VID_04DA device).
+  SD card not mounted as camera storage (G: = user data drive). Live probing
+  and MODELINF.DAT inspection deferred to next camera session.
+
 ### Sensor-readout investigation — VERDICT (2026-12-14; "can 4K60 be unlocked?")
 - G9/G95/GX9 share the SAME sensor part: 20.3MP Four Thirds Live MOS,
   Panasonic-manufactured, no OLPF (IR explicit: "the same 20.3-megapixel sensor
