@@ -340,3 +340,29 @@ Never send 0x70 or 0x38. Stop at first error; no retries.
 - tools/ghidra/G95ExportFindings.java: per-program output subdirs, extended keywords
   (menu_item, gamma, sty_). Run via E:\Hermes\lumix-g95-research\run-ghidra-link.cmd.
 - Exports: functions.tsv, strings.tsv, keyword_strings.tsv, keyword_xrefs.tsv, targeted_decompiled.c.
+
+## PARKED — resume point (2026-12-15, session 20261213_212713_254a1739)
+Owner parked the session here. Current state:
+- VERDICTS SETTLED (see RESOLVED sections above): V-Log L native (owner-confirmed
+  in normal mode); no LUT import on G95; 30-min limit moot (clip-split/thermal only);
+  4K60/C4K/10-bit/HEVC hardware-walled; deliverable-modes tier list done.
+- OPEN THREAD 1 — struct-visibility mystery: reader sees all-zero at 0x08A9C9F8
+  region while menus render live. No MPU remap in bootloader; program.bin ThreadX
+  boot unexplored. Low priority now (V-Log L premise false), research curiosity.
+- OPEN THREAD 2 — APU LUT region 0x05800000-0x05C00000: real, referenced by
+  apu_inst.bin (3 aligned pointers, e.g. 0x05B90020 with self-referencing LUT
+  pattern) and hammered by program.bin at 0x05808800 (212 aligned refs). NOT in
+  any module's flash/link space (postboot5 ends 0x05570000) => runtime RAM, no
+  LOAD header to trace. Blockers: contents never captured (camera offline),
+  format unknown, APU may overwrite per-frame, 0x9c write still unproven on G95.
+  Next step when camera is available: detailed capture of 0x058-0x05C via
+  service-USB probe, then float-analysis for tone-curve layout.
+- OPEN THREAD 3 — video-mode gating (Class A candidates: anamorphic de-lock, HLG,
+  V-Gamut, LPCM, HEVC containers): blocked on 0x9c write proof + locating live
+  videoformat_* structs (separate menu trees from ph_sty; same reader-visibility
+  problem). MODELINF.DAT on SD card identified as capability source — SD-side
+  edit path unexplored (caution: tampering could corrupt recording).
+- Tooling state: g95_usb_probe_windows.py has guarded --write pipeline
+  (--expect-original required, dry-run, no retry). NEVER send 0x70/0x38.
+- To resume: search session 20261213_212713_254a1739 for full context; repo
+  git log for commit-by-commit findings.
