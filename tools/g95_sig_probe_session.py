@@ -68,15 +68,16 @@ DATA_SLOT_OFF = 0x388              # 0x0401AF88 inside window 0x0401AC00
 STRUCT_START, STRUCT_END = 0x08A9C000, 0x08A9E000
 
 # candidate address forms for the key/profile window and the updater .data window
+# (runtime form first — corroborated by the Dec-14 capture at 0x9473FC00)
 KEY_WINDOWS = [
+    ("runtime",    0x9466B800),
     ("flat-link",  0x0466B800),
     ("gx80-alias", 0x8466B800),
-    ("runtime",    0x9466B800),
 ]
 DATA_WINDOWS = [
+    ("runtime",    0x9401AC00),
     ("flat-link",  0x0401AC00),
     ("gx80-alias", 0x8401AC00),
-    ("runtime",    0x9401AC00),
 ]
 
 
@@ -110,8 +111,8 @@ def phase_a():
     for label, base in KEY_WINDOWS:
         cap = capture_window(base, base + 0x400)
         if cap is None:
-            print(f"  [!] key window {label} {base:#010x}: capture FAILED (stop-on-error)")
-            break
+            print(f"  [!] key window {label} {base:#010x}: capture FAILED (continuing with next candidate)")
+            continue
         blob = cap["data"][KEY_WINDOW_OFF:KEY_WINDOW_OFF + 64]
         found = blob == KEY_BLOB or KEY_BLOB in cap["data"]
         length = struct.unpack("<I", cap["data"][PROFILE_LEN_OFF:PROFILE_LEN_OFF + 4])[0]
@@ -126,8 +127,8 @@ def phase_a():
     for label, base in DATA_WINDOWS:
         cap = capture_window(base, base + 0x800)
         if cap is None:
-            print(f"  [!] data window {label} {base:#010x}: capture FAILED (stop-on-error)")
-            break
+            print(f"  [!] data window {label} {base:#010x}: capture FAILED (continuing with next candidate)")
+            continue
         slot = struct.unpack("<I", cap["data"][DATA_SLOT_OFF:DATA_SLOT_OFF + 4])[0]
         results.append({"role": "data-slot-window", "form": label, "addr": hex(base),
                         "slot_value": hex(slot),
