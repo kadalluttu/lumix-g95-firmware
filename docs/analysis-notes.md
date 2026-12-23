@@ -517,3 +517,52 @@ drives the probe tool's --capture only; write path unreachable by construction).
 - Tools: g95_sig_probe_session.py (Phases A/B + --analyze), g95_liveness_control.py.
 - Commits: c46add6 (signature analysis), 7bea07b (wrapper), fe277b3 (Phase A
   hardware results), + this session's commit.
+
+## MODELINF.DAT investigated — NOT a feature-gating table (2026-12-23, offline RE)
+
+Question (Tier-0 SD path): does the SD-card `\PRIVATE\MODELINF\MODELINF.DAT`
+carry per-model feature flags that gate video formats (i.e. could SD-side editing
+unlock features without RAM writes / flashing)?
+
+Method: imported postboot2.bin into Ghidra (g95link, link base 0x04C30000,
+auto-analysis 173 s), mapped every reference to the MODELINF path strings, and
+decompiled the consumers (FUN_04da4500, FUN_04c37086, FUN_04c36f6c, FUN_04cc61b0,
+FUN_04dd13d4).
+
+Finding — **MODELINF.DAT is a 48-byte model-IDENTIFICATION record, not a capability
+table.** FUN_04da4500 *writes* it during card init/prep:
+```
++0x00 : "MODEL_INFO" magic (16 bytes)
++0x10 : model-name string   (from the camera's internal model table)
++0x20 : version/region string
+= 0x30 (48) bytes total, written via FUN_04dd0e0c(..., 0x30, ...)
+```
+The readers only validate existence + full-length read, they do not parse feature
+flags:
+- FUN_04c36f6c: counts how many of `\PRIVATE`, `\PRIVATE\MODELINF`,
+  `MODELINF.DAT` exist; returns 0x27 if < 3 (card-prep check).
+- FUN_04c37086: opens MODELINF.DAT, reads 0x30 bytes, requires the full 48
+  (else error 9) — existence/size validation only.
+- FUN_04cc61b0: card file-op handler that touches MODELINF.DAT with mode flags
+  (model-match / card-compat branching), not a feature decode.
+
+**Conclusion: 48 bytes cannot hold ~90 video-quality + format flags. The SD-side
+MODELINF.DAT-editing unlock path is a DEAD END.** The postboot5 menu `enable="%s"`
+gating is fed from **internal firmware capability tables**, not from the SD card.
+(Speculative aside: FUN_04cc61b0 branches on the model name read from the file, so
+faking the model string *might* nudge model-match logic — but the name is stamped
+from internal identity and almost certainly cross-checked; not pursued, and not a
+reliable unlock.)
+
+Implication for "NOVA features on the G95": the only safe, actionable delivery of
+NOVA-style film looks TODAY is the **post-side LUT workflow** (296 validated .cube
+films + the 4 specialty .dtstyle stocks, wired for Luminar Neo / darktable /
+Resolve — see `E:\Hermes\lumix-g95-research\assets\README-film-luts.md`). Any
+IN-CAMERA unlock of gated features requires the **foothold route** (Tier 1/2:
+prove the 0x9c write, then persistent flash modification) — owner decision +
+camera, or it is hardware-walled (Class B). There is no third, safe camera-side
+path via the SD card.
+
+Open next step (if pursued): trace what populates postboot5's `enable="%s"`
+capability flags (internal table location + whether it is RAM-visible), to know
+exactly which Class-A items a proven 0x9c write could flip.
