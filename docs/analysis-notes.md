@@ -81,7 +81,10 @@ All ops read-only (0x35/0x5c). Key findings:
   - 0x04FB815C → 0x08030000, size 0x30C580 (= postboot2 LOAD hdr w1−w3)
   - 0x05435F7C → 0x089B4000, size 0x49AC (= postboot5 LOAD hdr w1−w3; 99.1% match)
 - **LOAD header semantics decoded**: w0='LOAD', w1=dest_end, w3=dest_base, w2=dest2,
-  w4=dest_end, w5/w6=source link-range ends. postboot3: 0x089B0000×4 (zero-size);
+  w4=dest_end, w5/w6=source link-range ends. **[CORRECTED 2026-12-22 by module-loader
+  decode — see Thread-1 section: w1=BSS start, w2=BSS/footprint end, w3=.data RAM dest,
+  w5/w6=source link range; w1/w2 are the BSS zero-fill bounds, not dest_end/dest2.]**
+  postboot3: 0x089B0000×4 (zero-size);
   postboot4: 0x089B2000×4; postboot5: dest 0x089B4000–0x089B89AC.
 - **0x08 window is live & reader-visible at 0x089Bxxxx**: postboot5 .data copy has
   runtime-patched flags (copy+0x0c: 0→1, +0x1c: 1→0) and a runtime pointer 0x08A7ECE0
