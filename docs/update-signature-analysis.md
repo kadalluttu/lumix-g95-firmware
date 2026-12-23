@@ -169,3 +169,42 @@ Ghidra (project `g95link`, program.bin @ link base): runners on E:
 `E:\Hermes\lumix-g95-research\ghidra-out2\{dlist3,call,key,key2,key3}\`.
 Cross-references: `lumix-g9-firmware/docs/authentication.md` (G9 framework),
 NOVA `gx80_pubkey_patch.py` + `targets.json` (GX80 foothold).
+
+## Signing scheme CONFIRMED + re-signer built (2026-12-23, offline)
+
+The exact UPD signature scheme was verified against the stock
+`firmware-src/G95__V12.bin` (103,067,136 B, sha256 `b9a1511d…`):
+
+- **Message** = `UPD[0x2A0 : 0x2EC + count*0x5C]` (repeated header + component
+  directory). count = LE32 @ `0x2E8` = 38 → message = `[0x2A0, 0x1094)`, 3572 B.
+- **Digest** = SHA-256(message), consumed as a **little-endian** integer
+  (`z = int.from_bytes(sha, "little")`).
+- **Signature** @ `0x220` (64 B) = `r‖s`, each **little-endian**.
+- **Public key** = 64-byte LE `x‖y` (the blob at program.bin file `0x7EB8F6`).
+- **Outer CRC32** = LE32 @ `0x040` over `[0x200, EOF)` — must be recomputed after
+  any edit inside that range (the signature at `0x220` is inside it).
+
+Proof: the stock signature **verifies** with the Panasonic key under this scheme,
+and all negative controls reject (flipped digest byte, flipped signature byte,
+reversed digest). This matches the G9 community scheme exactly (LE x/y/r/s +
+LE digest integer), confirming the G95 updater uses the same verifier family.
+
+**Re-signer: `tools/g95_resign.py`** (`--selftest` / `--sign IN -o OUT` /
+`--verify IN --key project|panasonic`). It signs the directory with the project
+private key (`g95_project_key.pem`) using Panasonic's LE-digest convention
+(sign with the reversed SHA under `Prehashed(SHA256)` so the library's BE `z`
+equals Panasonic's LE `z`), writes LE `r‖s` to `0x220`, and refreshes the CRC32.
+**Self-test PASSES**: stock verifies with the Panasonic key; a project re-signature
+verifies with the **project** key and **not** Panasonic; CRC32 valid; a tampered
+directory is rejected. So the tool produces valid project-signed UPDs offline.
+
+**Scope / next:** this signs the directory **as-is**. Two follow-ups for a real
+Gate 2/3 payload:
+- **Route B (modified program.bin):** changing a component also requires updating
+  that component's SHA-256 record (record `+0x1C`) and re-encrypting it
+  (5-round AES-128-CBC) — which needs the **per-model AES key, not yet recovered**
+  (G9/GM1/GM5 keys do not decode the G95; recovery needs a service-USB capture).
+- **Route A (SD loader):** the loader/`key` packages are UPDs signed identically
+  once their contents are built.
+- The re-signer is the signing foundation; the package **contents** (what to sign)
+  are the remaining Gate 2/3 design work.
