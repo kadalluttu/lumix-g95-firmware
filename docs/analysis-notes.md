@@ -457,3 +457,63 @@ by exploring program.bin's boot, and feed OPEN THREAD 3 (video-mode gating).
   decompile, table/string consumers, 0x08-window immediate scan, threadx name search).
 - `tools/g95_cp15_audit.py` — CP15/MMU-MPU remap audit (function-bounded + per-word).
 - Runners on E:: run-ghidra-bootprobe.cmd, run-ghidra-dlist2.cmd.
+
+## Thread-1 RESOLVED + signature key hardware-verified (2026-12-23 live session)
+
+Camera in service mode (DISPLAY + AF/AE LOCK at power-on), USB 04DA:2370 WinUSB,
+owner present. ALL operations strictly read-only (staged wrapper `g95_sig_probe_session.py`
+drives the probe tool's --capture only; write path unreachable by construction).
+
+### Phase A — update-signature trust anchor LIVE-readable (hardware-proven)
+- The Panasonic ECDSA P-256 public key blob (program.bin file 0x7EB8F6 / link
+  0x0466B8F6, sha256 0a2af073...) read back **byte-identical from the live camera
+  through all three address forms**: 0x0466B800 (flat link), 0x8466B800 (GX80-style
+  0x80000000 alias), 0x9466B800 (runtime base 0x93E80000 + 0x7EB800).
+- Profile struct fields confirmed live: length +0x18C = 0x40, key pointer +0x190 =
+  0x0466B8F6 (flat form — no runtime relocation of .data pointers, consistent with
+  the RAM-capture diff analysis).
+- Updater .data profile-pointer slot (0x0401AF88) reads back 0x0466B938 in all
+  three forms.
+- => The whole trust-anchor neighbourhood (key, profile, updater slot) is exposed
+  through the service interface. Read-reachability PROVEN on hardware. The 0x9c
+  WRITE reachability remains unproven; any key-swap/flash attempt is a separate
+  owner decision (docs/update-signature-analysis.md, safety boundary section).
+
+### Phase B — struct zero-read is GENUINE; Thread-1 CLOSED
+- Session sequence (owner): fresh service-mode boot (camera had dropped out of
+  service mode once; power-cycle + re-entry), USB unplugged for menu work, photo
+  style toggled 2-3x in the menu, 10+ burst frames (cache pressure), USB replugged.
+  NOTE: with service USB connected the G95 screen shows only the connectivity icon
+  (menu inaccessible); unplugging USB restores the camera UI — menu writes work
+  without USB, reads need it back.
+- Struct region 0x08A9C000-0x08A9E000: **ALL ZERO before AND after** the menu
+  writes + burst pressure (0/8 non-zero blocks both captures; zero differing bytes).
+- Positive control (liveness, `tools/g95_liveness_control.py`): two captures of
+  0x089B0000-0x089C0000, 15 s apart — same 32/64 non-zero block pattern as
+  Dec-14, and the two liveview counter words CHANGED between captures
+  (0x089B8658: 0x01->0x03; 0x089B87D0: 0x07->0x05; only those 2 bytes differed
+  in 64 KiB). The service reader sees live CPU writes in the 0x08 region in
+  real time.
+- => Hypothesis (c) cache coherency is DEAD (reader is write-coherent).
+  **Hypothesis (a) CONFIRMED: service mode force-enables gated menu items; the
+  menu-state struct is simply never written on the service-mode path.**
+  Thread-1 (the struct-visibility mystery) is CLOSED: the reads were never stale
+  (no remap — 2026-12-22; coherent — today). The 0x08A9CB4C "V-LogL enable"
+  field mapping stays unverified but is moot (V-Log L native).
+
+### Thread-3 implication (updated)
+- If the videoformat_* structs behave the same (never written / force-enabled in
+  service mode), normal-mode gating CANNOT be observed via the service reader —
+  the service interface only exists in service mode, and RAM resets at power-off.
+  Offline analysis of the gating logic (Class A candidates in analysis-notes)
+  remains the primary tool; live testing of candidate flags would require the
+  persistent (flash) route — owner decision.
+
+### Session artifacts
+- Verdicts: captures/sig-probe-verdict-20261223T182123Z.json (Phase A),
+  sig-probe-verdict-20261223T184239Z.json (Phase B).
+- Captures: 20261223T1820xxZ x6 (Phase A windows), 182250Z (B before),
+  184233Z (B after), 184432Z + 184454Z (liveness control).
+- Tools: g95_sig_probe_session.py (Phases A/B + --analyze), g95_liveness_control.py.
+- Commits: c46add6 (signature analysis), 7bea07b (wrapper), fe277b3 (Phase A
+  hardware results), + this session's commit.
