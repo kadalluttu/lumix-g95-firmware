@@ -566,3 +566,43 @@ path via the SD card.
 Open next step (if pursued): trace what populates postboot5's `enable="%s"`
 capability flags (internal table location + whether it is RAM-visible), to know
 exactly which Class-A items a proven 0x9c write could flip.
+
+## GATE 0 PASSED — 0x9c write ACCEPTED on G95 hardware (2026-12-23, live session)
+
+Owner authorized the NOVA-foothold route ("fine going with the risky route"). The
+first gated step — proving the G95 service interface accepts `0x9c` RAM writes at
+all — **PASSED** on live hardware:
+
+- **Method:** `tools/g95_write_test.py` (Gate-0 harness) orchestrates the proven
+  guard pipeline in `g95_usb_probe_windows.py`: read-only probe -> dry-run (guard
+  validation, nothing sent) -> confirm -> real SAME-VALUE write -> readback verdict.
+  Target `0x08A9C000` = postboot5 menu-state BSS, reads all-zero, proven dormant in
+  service mode (Thread-1). Writing `0000` over `0000` = a value no-op (zero state
+  change), so this tests the write MECHANISM without altering anything.
+- **Result:** camera returned the exact success ACK `0800ff01000000000000000000000000`
+  (session log `write_ack`, capture `20261223T214642Z-write`). Readback `0000`, block
+  diff empty, control word STABLE before/after. **The G95 accepts 0x9c RAM writes.**
+  The write primitive is now hardware-proven on the G95 (previously only GX9-proven).
+- **Verification bug found + fixed:** the tool's `block_unchanged_except_target`
+  used `changed == [offset, offset+1]`, which assumes the write CHANGES the target
+  bytes. A same-value write changes nothing (`changed == []`), so it false-negative'd
+  every same-value write (`ok:false`). Fixed to a subset check
+  `set(changed) <= {offset, offset+1}` — correct for same-value AND changed-value
+  writes, still fails on collateral corruption. Commit `f722ee2`.
+
+**Honest caveat — what Gate 0 does NOT prove:** a same-value write cannot confirm
+the write LANDED at the exact address. The ACK proves the mechanism accepted the
+write; it does not prove `0x9c`-address `0x08A9C000` maps to the same RAM the `0x5c`
+reader sees at `0x08A9C000` (the GX9-proven write used the `0x80000000+` alias form).
+**Address mapping is verified only by the first DIFFERENT-value write + readback** —
+i.e. during the actual key swap. So Gate 0 = "the door is unlocked"; Gate 1's first
+real write = "the key actually turns the lock at the right address."
+
+**Route status after Gate 0:**
+- Gate 0 (write primitive) — **PASSED**.
+- Gate 1 (key-swap infra: ECDSA project key + UPD re-signer + RAM key swap) — next.
+  The key-swap write CHANGES A REAL VALUE (Panasonic's signature key at
+  `0x0466B8F6`/file `0x7EB8F6`), which is the true point of no return for the
+  camera's update trust. Requires explicit owner sign-off + a tested restore path.
+- Gate 2 (feature payload: Route A SD-loader vs Route B custom firmware) — TBD.
+- Gate 3 (flash sequence + tested restore-to-stock package) — TBD.
