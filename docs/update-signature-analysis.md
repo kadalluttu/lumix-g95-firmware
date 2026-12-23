@@ -202,8 +202,10 @@ directory is rejected. So the tool produces valid project-signed UPDs offline.
 Gate 2/3 payload:
 - **Route B (modified program.bin):** changing a component also requires updating
   that component's SHA-256 record (record `+0x1C`) and re-encrypting it
-  (5-round AES-128-CBC) — which needs the **per-model AES key, not yet recovered**
-  (G9/GM1/GM5 keys do not decode the G95; recovery needs a service-USB capture).
+  (5-round AES-128-CBC). **The per-model AES key IS recovered** — `b84c0a94…e5ad`
+  (try_keys.py, recovered 2026-12-13; `decode_all.py` decrypts all 29 components
+  and every output matches its directory SHA-256). So decrypt→modify→re-encrypt→
+  re-sign is fully offline-feasible; Route B is unblocked.
 - **Route A (SD loader):** the loader/`key` packages are UPDs signed identically
   once their contents are built.
 - The re-signer is the signing foundation; the package **contents** (what to sign)
