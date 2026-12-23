@@ -539,7 +539,11 @@ def run_write(session):
     result['readback_ok'] = after[offset:offset + 2] == data
     changed = [i for i in range(BLOCK) if before[i] != after[i]]
     result['changed_block_offsets'] = [hex(i) for i in changed]
-    result['block_unchanged_except_target'] = changed == [offset, offset + 1]
+    # Subset check, NOT equality: a same-value write changes nothing (changed==[]),
+    # a changed-value write changes exactly the target pair. Both are clean. What
+    # must FAIL is any change to bytes OUTSIDE the target pair (collateral damage).
+    # (The old `changed == [offset, offset+1]` false-negative'd every same-value write.)
+    result['block_unchanged_except_target'] = set(changed) <= {offset, offset + 1}
     control_after = session.reader.word()
     result['control_after'] = control_after.hex()
     result['control_stable'] = control_before == control_after

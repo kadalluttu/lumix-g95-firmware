@@ -37,7 +37,10 @@ CONFIRM_WORD = "***"
 def run(args, timeout=180):
     cmd = [sys.executable, str(TOOL)] + args
     print(f"$ {' '.join(args)}", flush=True)
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    # stdin=DEVNULL: child tools must never consume the parent's stdin, or they
+    # drain the piped confirm word before input() reads it (caused a false abort).
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                       stdin=subprocess.DEVNULL)
     out = (p.stdout or "") + (p.stderr or "")
     print(out, flush=True)
     return p.returncode, out
@@ -49,7 +52,10 @@ def main():
                     help="even (halfword-aligned) RAM address to same-value-write")
     ap.add_argument("--value", default="0000", help="2-byte hex value to write (= expected original)")
     ap.add_argument("--execute", action="store_true",
-                    help="actually send the write (requires typing the confirm word)")
+                    help="actually send the write (requires --yes or typed confirm word)")
+    ap.add_argument("--yes", action="store_true",
+                    help="skip the interactive confirm prompt (authorized non-interactive run; "
+                         "the tool's --expect-original guard is the real safety net)")
     args = ap.parse_args()
 
     if args.target % 2:
@@ -87,17 +93,20 @@ def main():
         print(f"type the confirm word: {CONFIRM_WORD}")
         return
 
-    # Step 3: explicit confirmation
-    print(f"\n[3/4] REAL WRITE requires confirmation.")
+    # Step 3: explicit confirmation (skipped with --yes for authorized non-interactive runs)
+    print(f"\n[3/4] REAL WRITE confirmation.")
     print(f"  You are about to send a 0x9c write to {args.target:#010x}.")
-    print(f"  Owner present? camera in service mode? battery OK? (y/N)")
-    try:
-        ans = input("  type the confirm word to proceed: ").strip()
-    except EOFError:
-        ans = ""
-    if ans != CONFIRM_WORD:
-        print("  confirmation failed — no write sent. (abort)")
-        sys.exit(3)
+    if args.yes:
+        print("  --yes given: proceeding (authorized run; tool guard is the safety net).")
+    else:
+        print(f"  Owner present? camera in service mode? battery OK? (y/N)")
+        try:
+            ans = input("  type the confirm word to proceed: ").strip()
+        except EOFError:
+            ans = ""
+        if ans != CONFIRM_WORD:
+            print("  confirmation failed — no write sent. (abort)")
+            sys.exit(3)
 
     # Step 4: real same-value write (tool does guard/ACK/readback/diff/control-check)
     print("\n[4/4] REAL same-value write (guarded, no retry) ...")
