@@ -57,3 +57,51 @@ Its durable value for us is the LUT pipeline code + film data (feeds Thread 2 if
 the APU has a 3D-LUT stage), the port13 "never guess" relocation methodology,
 and its emulator-first safety discipline. A true "NOVA for G95" would be a new
 project starting with foothold discovery, not a port.
+
+## Feature-by-feature feasibility on the G95 (2026-12-23)
+
+Every NOVA *runtime* feature rides its SD-boot foothold (GX80LDR.BIN loaded by
+the patched loader). The G95 has no equivalent — so ALL camera-side features
+below are gated behind creating that foothold first (see tiers). Several
+NOVA features are moot or walled on the G95 regardless:
+
+| NOVA feature | G95 status | What it would take |
+|---|---|---|
+| V-Log L | **Already native** (verified) | Nothing |
+| Remove 29:59 limit | **Moot** — G95 has no such cap (split at 4 GB/96 GB/3 h 04 only) | Nothing |
+| Open gate 4K | **Likely hardware-walled** — G95 video pipeline is 4K30 with ~1.25x crop (sensor readout verdict); GX80 open-gate patched GX80 sensor timing | Almost certainly not achievable even with a foothold |
+| 4K60 / C4K / 10-bit / HEVC extras | **Hardware-walled** (Class B verdict: 2019 sensor/encoder limits) | Not achievable in software |
+| Film simulation (82 films via hardware 3D LUT) | No user LUT pipeline; APU LUT region 0x058–0x05C unexplored (Thread 2) | Foothold + APU LUT-stage discovery; NOVA's `lutc.c`/`cube.c`/`cube2gx3.py` are ready references |
+| Real-time .cube import | **No .cube parser exists** in any of 38 components (verified) | Foothold + parser injection (NOVA carries one) |
+| 4K bitrate raise / hidden FHD qualities | Class A candidates (algorithm/metadata switches) — unproven | Foothold OR possibly SD-side if gating consults MODELINF.DAT (unexplored); offline gating analysis first |
+| S9-style menu bridge | G95 menu = postboot5 XML builder; NOVA's bridge is GX80-menu-specific | Foothold + full UI rework; low value |
+| USB webcam 1080p | G95 UVC capability unknown | Foothold + pipeline work |
+| Crash-loop breaker / safe start / NOVA.CFG autosave | Design patterns | Reusable as-is if a foothold ever exists |
+
+**Post-side alternative (no camera modification at all):** NOVA's film assets
+(NOVALUTS.BIN tables, t3mujinpack-derived emulations, .cube collections) are
+model-independent — usable today in Miaw's post workflows (Luminar Neo /
+RawTherapee LUT grading), which is what the astro pipeline already does.
+
+## Tiers toward "NOVA features on the G95"
+
+- **Tier 0 — inside the current envelope (no writes, no flash):** offline
+  Thread-3 gating analysis (Class A candidates: which video formats/qualities
+  are metadata-gated vs encoder-walled) + MODELINF.DAT SD exploration
+  (reversible SD-side capability declarations; caution: bad file could corrupt
+  recordings). Post-side film LUT workflows.
+- **Tier 1 — foothold reconnaissance (read-only RE + one owner-decided write
+  test):** map the G95 boot chain for a viable hook point (the GX80 loader6
+  hooked one `bl` in program + blob at 0x3f000; the G95 equivalent must use
+  program.bin's SD fs layer — the updater's `a:\*.upd` path proves fs access
+  exists in program); prove the 0x9c write primitive with a **same-value write**
+  (expect-original = current, data = current → zero state change) — this is a
+  WRITE, owner decision required.
+- **Tier 2 — persistent modification (owner decision, brick risk):** re-sign
+  package builder (UPD format + AES-128-5r key + ECDSA project key — all in
+  hand), two-package flash sequence (key → loader, GX80-proven pattern),
+  recovery path ("identical" package) tested BEFORE any first flash. Then the
+  feature rework above, NOVA-codebase as reference.
+
+Tier 2 is a multi-week project with real bricking risk; Tier 0/1 are safe and
+inform every Tier-2 decision.
