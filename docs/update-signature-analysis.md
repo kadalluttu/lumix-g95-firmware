@@ -103,6 +103,15 @@ Key-blob read-probe candidates (read-only, settle on next camera session):
 | `0x0466B8F6` | flat link form |
 | `0x8466B8F6` | `0x80000000 + link` (GX80 convention) |
 
+Corroboration (2026-12-23): the Dec-14 capture `0x9473FC00-0x947F0000`
+(`captures/20261214T033325Z-capture`) is **byte-identical to the flash image's
+tail** (`program.bin[0x8BFC00:0x970000]`, 0 diffs / 721,920 B) — the `0x94`
+window serves the program image verbatim, so the `0x9466B8F6` candidate is
+expected to hit. The RAM capture's runtime deltas (`program_ram.bin`) live in
+the low-offset `.data`/vector regions, not this tail. Staged read-only probe
+wrapper: `tools/g95_sig_probe_session.py` (`--plan` / `--phase-a` /
+`--phase-b before|after` / `--analyze`; write path unreachable by construction).
+
 Profile fields to confirm: length `0x9466B98C` (= `0x40`), key pointer
 `0x9466B990` (= `0x0466B8F6` or its runtime form). Compare reads against
 sha256 `0a2af073...`. Note the service reader showed aliasing behavior in the
