@@ -366,3 +366,91 @@ Owner parked the session here. Current state:
   (--expect-original required, dry-run, no retry). NEVER send 0x70/0x38.
 - To resume: search session 20261213_212713_254a1739 for full context; repo
   git log for commit-by-commit findings.
+
+## Thread-1 deep-dive (2026-12-22) — program.bin ThreadX boot + struct-visibility RESOLUTION
+
+Goal: settle OPEN THREAD 1 (reader sees all-zero at 0x08A9C9F8 while menus render live)
+by exploring program.bin's boot, and feed OPEN THREAD 3 (video-mode gating).
+
+### What program.bin is
+- ThreadX **SMP** kernel, version string @ 0x0479ACC0:
+  "ThreadX SMP/Cortex-A7/RVDS Version G5.6.1.5.1 / v2.0rel2.6". Dual Cortex-A7.
+- Entry trampoline @ 0x03E80000 (ARM): `ldr pc,[pc,#0x74]` -> 0x0434B748; reads
+  MIDR (`mrc p15,#0,rX,c0,c0,#5`), masks `&3` = core id; sets per-mode stacks via
+  `msr cpsr_c` (0x9f/0x93/0x92/0x91 = IRQ/SVC/ABT/UND w/ masks). Core 0 -> `cpsie i`
+  -> 0x4339DF0; core 1 -> 0x0434B9D4 mailbox handshake (spin on DAT_0434AE6C,
+  SendEvent/hasExclusiveAccess) -> 0x0433A184. Per-core tables indexed by MIDR&3.
+
+### Module loader fully decoded — FUN_041db9e4 (the key find)
+- Iterates a **module table @ 0x0466AD84** (16-byte records, referenced via the
+  pointer word @ 0x041DBA78). Record = {flash_base, link_base, link_base, size}:
+    pb1 flash 0x40000000 link 0x047F0000 size 0x440000
+    pb2 flash 0x40440000 link 0x04C30000 size 0x740000
+    pb3 flash 0x40B80000 link 0x05370000 size 0x020000
+    pb4 flash 0x40BA0000 link 0x05390000 size 0x020000
+    pb5 flash 0x40BC0000 link 0x053B0000 size 0x1C0000
+  (contiguous on flash from 0x40000000; terminator record = all zeros.)
+- FUN_0421fbe2 = SPI-flash sector reader (0xC0000000-based, 512-byte sectors,
+  0x200 bounce buffer @ DAT_0421FE48, sector fn FUN_0421F5A4).
+- Per module: verify 'LOAD' magic (DAT_041DBA7C = 0x44414F4C) at link_base, then
+  **zero-fill BSS [w1,w2)** and **copy .data [w5,w6) -> w3**, then cache-maintain
+  via FUN_04243F50(9) + FUN_0424285E().
+- => **LOAD-header semantics CORRECTED**: w1 = BSS start, w2 = BSS/footprint end,
+  w3 = .data RAM dest, w5/w6 = source link range. (Prior note's "w1=dest_end" was
+  wrong; w1 is the BSS start / data-end.)
+
+### Struct is postboot5 BSS (resolves the zero-read)
+- postboot5 LOAD header: w1=0x089B89AC (BSS start), w2=0x08AB2100 (BSS end),
+  w3=0x089B4000 (.data dest), w5/w6=[0x05435F7C,0x0543A928) (.data src, size 0x49AC
+  — matches the copy-table record exactly).
+- **Menu-state struct 0x08A9C9F8 and V-LogL enable field 0x08A9CB4C are BOTH inside
+  postboot5's BSS [0x089B89AC, 0x08AB2100)** (~997 KiB). The module loader
+  zero-fills this whole range at boot. So the reader seeing zeros is exactly the
+  boot-time zero-filled BSS state.
+
+### NO address remap exists — hypothesis (b) is DEAD
+- Boot loaders (zboot, loader1/2/3): full disasm shows only SCTLR(c1) cache/
+  alignment/V-vector bit fiddles (`bic #1` clears M=MMU-off early; `orr #0x1000`,
+  `orr #5`, ACTLR c1,c0,1) and c7 cache ops. **ZERO writes to c2 (TTBR0/1)** — so
+  the MMU is never given page tables; no translation is possible.
+- program.bin (Ghidra function-bounded sweep, 20597 funcs / 3.0 MB): **zero writes
+  to c1/c2/c3/c5/c6/c9/c10/c13**. Only CP15 activity = MIDR reads (c0,c0,5 for SMP
+  core id) + genuine cache-maintenance loops @ 0x0434AF10-B130 (DCCIMVAC/DCCSW
+  clean-by-MVA stepping 0x40=cache line, ICIALLU, DSB/ISB).
+- postboot5 / postboot2: **zero CP15 instructions at all**.
+- PITFALL (recorded so we don't repeat it): a naive per-word ARM scan of program.bin
+  reports phantom "SCTLR writes" (e.g. 0x03F9BB74) — but that region is **Thumb**
+  code (decodes cleanly as push.w/movw prologue); ARM-mode misdecode of Thumb bytes.
+  program.bin is MIXED ARM/Thumb. Always bound sweeps to Ghidra function ranges and
+  verify context. Tool: `tools/g95_cp15_audit.py` (function-bounded = reliable;
+  per-word = heuristic, must cross-check).
+- => CPU runs a **flat physical map**; the service-USB reader and the CPU see the same
+  address space. There is no section-granular remap hiding 0x08A00000-0x08AFFFFF.
+  OPEN THREAD 1 hypothesis (b) is refuted.
+
+### What still explains the zero-read (both viable; need camera to separate)
+- (a) **Service-mode force-enable**: gated menu items are enabled by the service build
+  regardless of the struct; the struct simply stays at its boot zero-fill. (Consistent
+  with V-Log L being native — nothing to unlock.)
+- (c) **Cache coherency**: runtime menu-state writes land in write-back cache and are
+  never cleaned, so the non-coherent DMA reader sees the stale boot-time zeros. The
+  .data region (0x089B4000) IS visible/live because the loader explicitly cache-cleans
+  it after copying; the BSS struct region may not be cleaned on runtime writes.
+- Discriminating test (READ-ONLY, when camera available): capture 0x08A9C000, then
+  force cache pressure / a clean (e.g. heavy burst shooting or 4K recording to evict +
+  write back lines), then re-capture. Non-zero appearing => (c) cache coherency.
+  Staying zero => (a) service force-enable / struct genuinely unused on this path.
+  Also: read the struct with liveview running vs paused (the .data counters changed
+  only while liveview ran — same visibility logic may apply).
+
+### Thread-3 implication
+- Same "no remap" result applies to videoformat_* structs: they live at fixed physical
+  addresses the reader CAN see. If they read zero, it is the cache-coherency /
+  force-enable situation above, not a hidden mapping. The MODELINF.DAT SD-card
+  capability path remains the separate unexplored option for gating.
+
+### Tooling added this session
+- `tools/ghidra/G95BootProbe.java` — headless boot probe (CP15 census, entry-area
+  decompile, table/string consumers, 0x08-window immediate scan, threadx name search).
+- `tools/g95_cp15_audit.py` — CP15/MMU-MPU remap audit (function-bounded + per-word).
+- Runners on E:: run-ghidra-bootprobe.cmd, run-ghidra-dlist2.cmd.
