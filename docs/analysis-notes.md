@@ -727,3 +727,41 @@ pipeline (Venus register accesses / register-image builder) — hard, stringless
 docs, uncertain payoff; (2) cross-model compare vs S9/G9M2 firmware (needs that
 firmware + its per-model AES key — the G95 key does not transfer). The foothold
 (Gate-1 key-swap) remains a prerequisite for any camera-side injection.
+
+## G95 Style/Look System Map (2026-12-24)
+
+From the postboot5 menu inventory (860 `menu_item_id_*` ids) + the `Color_mode`
+structure (postboot5 @0x7a472 / @0x7a64f):
+
+**Every style is a `Color_mode` record:**
+`Color_mode[IN/OUT]: type=%d, contrast=%d, sharpness=%d, saturation=%d, noise_reduction=%d, color=%d, chroma_phase=%d, grain=%d, grain[fromApp]=%d`
+→ `type` = style/base id; **7 adjustment axes** = contrast, sharpness, saturation,
+noise_reduction, color, chroma_phase, grain.
+
+**Catalog:**
+- **13 fixed photo styles** (`ph_sty_*`): Standard, Vivid, Natural, Portrait, Scenery,
+  B&W, L.BW, L.BW_D, 709-like, CineLike_D, CineLike_V, HLG, V-Log L.
+- **4 user custom slots** (`ph_sty_custom1..4`) + `ph_sty_custom_detail` — user-
+  configurable via the 7 Color_mode axes.
+- **~22 Creative-Control filters** (`filter_set_*`, fixed): NoEffect, Pop, Retro,
+  High/Low Key, Sepia, Monochrome, Cross Process, Toy Photo, Diorama, Soft Focus,
+  Old Days, Toy Pop, Fantasy, Sunshine, Dynamic/Silky/Rough Monochrome, Impressive
+  Art, High Dynamic, Cross Filter, One Point Color, Bleach Bypass (+ `crtv_ctrl_*`).
+- **WB presets**: Color Temp 1–4, White Set 1–4 (user-settable).
+
+**Configurability verdict:**
+- Custom1–4 = real in-camera custom looks, but a **7-axis parameter model** (tune
+  contrast/sharpness/sat/NR/color/chroma_phase/grain — `grain` + `chroma_phase` even
+  give film grain + hue shift). NOT an arbitrary colour transform.
+- Built-in styles/filters = **fixed firmware enum**; no new style ids or filters via
+  the menu; no file/LUT import (not a LUMIX Lab model).
+- **Extending** the system (more slots, new styles, LUT-driven looks) = firmware mod
+  (extend the Color_mode enum + style table + pipeline) — the same hard RE + risky
+  foothold as the NOVA film-sim question.
+
+**Key insight for the NOVA port:** the G95's native style system is a **7-axis
+Color_mode parameter model** — a *different mechanism* from NOVA's GX80 **729-node
+hardware 3D-LUT**. Custom slots are good for tuning, not arbitrary film emulation;
+NOVA-style looks need a LUT mechanism, and whether the G95 has a writable hardware
+3D-LUT is still the open colour-pipeline question above. "Adding styles" and "film
+sim" are related but distinct: parameters ≠ LUT.
