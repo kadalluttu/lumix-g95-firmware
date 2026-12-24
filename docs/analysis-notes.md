@@ -686,3 +686,44 @@ audio region. Thread 2 examined the **APU** float region. If the G95 has a
 NOVA-style colour LUT at all, it would be in the **Venus / image pipeline**, which
 Thread 2 did not examine. So this negative result rules out "the APU region is the
 LUT," but does NOT rule out a colour-stage LUT elsewhere in the G95 pipeline.
+
+## Colour-pipeline + NOVA-mechanism RE (2026-12-24)
+
+**NOVA film-sim mechanism — now SOURCE-VERIFIED** (github.com/frxncyyy/nova,
+`developer/src/lut3d.c` + `lut3d.h`, header "Pass nightLUT, 19 Nov 2026"):
+- The GX80 IP (image-processor) has a **hardware 3D-LUT**: register-image section
+  `+0x14e4` holds **729 nodes = 9×9×9, YCbCr, 6-bit/channel (0–63)**, packed as
+  1458 u16 across 8 sub-lattices.
+- LUT **mode** field (`+0x08`): `0`=off, `1–0x4d`=**ROM tables** (Panasonic's own
+  photo-style / Creative-Control looks), **`7`=custom** (nodes read from the section).
+- Firmware rebuilds the ~3 KB (`0x210c`) IP **register image every frame** (builder
+  `0x1592c6`) and pushes it to hardware (hook `0xf7024`). **Mode 7 is never exposed
+  to the user.**
+- NOVA hooks the per-frame push → writes film nodes into the custom section, sets
+  mode=7 + a custom signature ("3L" magic `0x4c33`) → the hardware applies the look
+  live.  RAM-only; pull card = stock. Sibling sections in the same image: tone curve
+  `0x5c`, chroma `0x800`, WB gains `+0x10/+0x2e/+0x44`.
+- **Key takeaway:** NOVA never added a LUT feature — it drove an existing-but-hidden
+  hardware LUT engine. "No user LUT menu" was never the blocker.
+
+**G95 colour-pipeline RE (offline string/structure search, all decoded components):**
+- **G95 HAS native film-style colour modes.** postboot2 video-metadata table
+  (`0x384030–0x384ae4`): `FILMLIKE_1/2/3`, `CINELIKE_D/V`, `V-LogL`, `V-Gamut`, +
+  photo styles `VIVID/NATURAL/MONOCHROME(+HC/HC+/L.)/STANDARD/PORTRAIT/SCENERY/FLAT`.
+  program.bin key/dial map (`0x8f63b2`): `KEY_FILM`, `MODE_DIAL_CREATIVE_CONTROL`.
+  → the G95 colour stage does apply film/cine-style looks.
+- **No 3D-LUT import.** Every "LUT" hit = `Reso*lut*ion` (postboot) or binary noise
+  (rootfs2). Confirms the G95 is not a LUMIX Lab LUT model.
+- **APU lead CLOSED.** `0x058–0x05C` = `audio_venus_extif` (audio DSP). Thread-2's
+  float region (values 2–32) = audio processing data, not a colour LUT.
+- **Hardware 3D-LUT + register-image push NOT confirmed offline.** The colour pipeline
+  is stringless Venus-engine hardware; the G95's equivalent of the GX80 mode-7 slot
+  can't be proven from strings — it needs disassembly-level RE or hardware docs.
+
+**Assessment + next steps:** the G95 has the colour-stage raw material (film-like
+modes) and is the same Venus family as the LUT-capable S9/G9M2 → a hardware 3D-LUT
+is *plausible* but *unconfirmed*. Decisive paths: (1) deep RE of program.bin's colour
+pipeline (Venus register accesses / register-image builder) — hard, stringless, no
+docs, uncertain payoff; (2) cross-model compare vs S9/G9M2 firmware (needs that
+firmware + its per-model AES key — the G95 key does not transfer). The foothold
+(Gate-1 key-swap) remains a prerequisite for any camera-side injection.
