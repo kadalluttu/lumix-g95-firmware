@@ -651,3 +651,38 @@ statics alone cannot settle it; the region's live contents were never observed.
   to the camera's LUT grid), then a guarded write experiment = separate owner call.
 - If VOLATILE / UNUSED / not-float → Thread 2 **closes**; film looks stay post-side
   (the delivered 296-.cube workflow).
+
+### Thread-2 CAPTURE RESULTS (2026-12-24, live camera session)
+
+Ran `g95_thread2_probe.py --capture` (8 windows × 2 passes, READ-ONLY) +
+`--analyze` on the live G95 (service mode). Capture dir:
+`E:\Hermes\lumix-g95-research\captures\thread2\20261224T013802Z`.
+
+**Findings:**
+- Region is **real, stable, distinct**: every window non-zero (zero_frac ≈ 0),
+  100% identical across both passes (NOT per-frame scratch), and a cross-window
+  check confirms the 8 windows are genuinely different data (NOT the 4 MB-stride
+  aliasing artifact). So it is not dead/empty RAM.
+- **6 of 8 windows are float-ish** (plausible-float 88–93%, entropy 6.7–6.9) — but
+  the float **values cluster in 2–32** (positive, bell-shaped, peak 16–32). That is
+  **not** the [0,1] or 0–255 range of a normalised colour 3D-LUT, and entropy
+  6.7–6.9 is too high for a smooth LUT (a synthetic 9×9×9 scores 4.09). No grid
+  structure confirmed.
+- **2 windows** (`0x05800000` base, `0x05808800`) are **integer** data
+  (plausible-float 6–8%).
+- The three **apu_inst** pointers land in float windows — and the APU is an
+  **audio DSP**.
+
+**Verdict: the region is real float/coeff data, but NOT a confirmed colour 3D-LUT
+stage.** Values (2–32), entropy, and the audio-DSP references point to processing
+coefficients / audio float buffers, not an image colour LUT. The analyzer's
+"LUT candidate" flag was technically true (it IS float data) but over-optimistic on
+the "LUT" part. **In-camera film simulation via this region: NOT confirmed;
+evidence leans negative.**
+
+**Key nuance for "replicate NOVA on the G95":** NOVA's GX80 film sim drove a
+hardware 3D LUT **in the colour stage** (image pipeline, 9×9×9 YCbCr) — NOT an
+audio region. Thread 2 examined the **APU** float region. If the G95 has a
+NOVA-style colour LUT at all, it would be in the **Venus / image pipeline**, which
+Thread 2 did not examine. So this negative result rules out "the APU region is the
+LUT," but does NOT rule out a colour-stage LUT elsewhere in the G95 pipeline.
