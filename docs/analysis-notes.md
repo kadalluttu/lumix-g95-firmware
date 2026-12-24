@@ -606,3 +606,48 @@ real write = "the key actually turns the lock at the right address."
   camera's update trust. Requires explicit owner sign-off + a tested restore path.
 - Gate 2 (feature payload: Route A SD-loader vs Route B custom firmware) — TBD.
 - Gate 3 (flash sequence + tested restore-to-stock package) — TBD.
+
+## Thread-2 investigation (2026-12-23) — APU float region as a 3D-LUT stage: UNRESOLVED, capture tool prepped
+
+**Owner correction (accepted):** I had dismissed in-camera film simulation because
+the G95 has "no .cube parser." That was the wrong test. NOVA added film sim to a
+GX80 that *also* had no user-facing LUT function — it **injected** its own parser
+(`cube.c`) and drove the GX80's **hardware 3D-LUT stage** (9×9×9 YCbCr, colour
+stage) via register-image hooks. So "no parser" is not a blocker; the real question
+is: **does the G95 image pipeline have a programmable hardware 3D-LUT stage** that
+injected code could feed?
+
+**Offline findings on the candidate region `0x05800000–0x05C00000`:**
+- It IS referenced — by program.bin (image pipeline) and apu_inst — so not dead air.
+- BUT the evidence is **ambiguous**, and I corrected an overstatement in the 2026-12-15
+  PARKED notes: they claimed "212 aligned refs at 0x05808800"; a fresh scan finds
+  **36** exact refs there, and the references do **not** form a clean LUT table
+  (apu_inst's 3 in-range pointers sit in high-entropy data; program.bin's ~1168
+  in-range words never cluster into a table — largest contiguous run = 8).
+- **No** 3D-LUT / colour-matrix / YCbCr strings in any component (weak-either-way:
+  hardware LUTs are often stringless).
+- The region is **runtime RAM, never captured** (camera offline through this whole
+  investigation), format unknown. The APU is labelled an **audio DSP**, so it could
+  be audio float scratch — though program.bin touching it cuts the other way.
+
+**Verdict: UNRESOLVED.** Not impossible (owner is right), not confirmed. Firmware
+statics alone cannot settle it; the region's live contents were never observed.
+
+**Prepped: `tools/g95_thread2_probe.py`** (READ-ONLY; camera offline so staged).
+- `--capture`: 8 KiB windows around every referenced address (0x05800000 base +
+  0x05808800 + 0x05840000/0x05aa0000/0x05b80000 program clusters; 0x05a10020/
+  0x05b90020/0x05bd0014 apu_inst pointers), captured in 2 passes ~4 s apart for a
+  **stability test**; `--full` for the whole 4 MiB. Reads via the proven
+  `--capture` (0x5c) path. Never writes.
+- `--analyze`: float-exponent concentration, monotonic-run (tone-curve), zero
+  fraction, byte entropy, cross-pass stability → per-window verdict + roll-up
+  (FLOAT DATA / MONOTONIC CURVE / VOLATILE / UNUSED / INCONCLUSIVE).
+- `--selftest`: **PASSES** — analyzer discriminates synthetic 9×9×9 LUT, gamma tone
+  curve, random scratch, all-zero RAM, and volatile buffers correctly.
+
+**Resolution path (next camera session):** `--capture` then `--analyze`.
+- If FLOAT DATA / grid / curve → in-camera film simulation is **plausible**; next
+  would be mapping the grid layout (NOVA's `cube2gx3.py` least-squares-fits films
+  to the camera's LUT grid), then a guarded write experiment = separate owner call.
+- If VOLATILE / UNUSED / not-float → Thread 2 **closes**; film looks stay post-side
+  (the delivered 296-.cube workflow).
